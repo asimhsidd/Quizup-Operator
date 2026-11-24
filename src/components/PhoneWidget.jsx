@@ -1,5 +1,5 @@
 // Team → Phone widget: pair an owner's phone with KWIZ Glance (the home-screen widget app,
-// repo /home/asim/kwiz-glance). A pairing code lasts 10 minutes and works once; the phone then
+// repo /home/asim/glance). A pairing code lasts 10 minutes and works once; the phone then
 // has its own key, which only reads the widget's numbers. Unpairing stops it within 30 s.
 // API: /admin/glance/* (Quizup routes/glance.js, lib/glance.js).
 import { useEffect, useState } from 'react';

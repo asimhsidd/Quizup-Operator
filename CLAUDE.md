@@ -1,6 +1,6 @@
 # CLAUDE.md — KWIZ Operator
 
-The admin panel for KWIZ.LIVE, split out of the game repo at `/home/asim/Quizup`. A Vite +
+The admin panel for KWIZ.LIVE, split out of the game repo at `/home/asim/kwiz/app`. A Vite +
 React 18 + Tailwind 3 web app with no backend of its own: everything goes to the Quizup
 backend's `/api/admin/*` routes and its admin socket room.
 
