@@ -57,6 +57,17 @@ function Money({ token }) {
             <StatCard label="Lifelines used in rooms" value={n(d.money.lifelines.used)} sub={`${n(d.money.lifelines.free)} free (KWIZ+ or an ad)`} />
             <StatCard label="Room games running" value={n(d.running)} sub="now, on this server" />
           </div>
+          {d.teams && (
+            <>
+              <SectionHeading>Tug of War (team rooms, KWIZ+ hosts)</SectionHeading>
+              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                <StatCard label="Team rooms made" value={n(d.teams.made)} sub={`${n(d.teams.switches)} side switches`} />
+                <StatCard label="Team games" value={n(d.teams.games)} sub={`${d.teams.perSide} players a side · ${n(d.teams.draws)} dead heats`} />
+                <StatCard label="'Your turn to host' shown" value={n(d.teams.promoShown)} sub={`free guests, once a day · ${n(d.teams.promoLater)} said maybe later`} />
+                <StatCard label="KWIZ+ paywall from Tug of War" value={n(d.teams.paywallOpened)} sub={`opened (card or locked choice) · ${pct(d.teams.paywallOpened, d.teams.promoShown)} of cards shown`} />
+              </div>
+            </>
+          )}
           <p className="text-xs text-gray-500">KWIZ+ trials started from a room show in Overview by paywall source "room".</p>
         </>
       )}
@@ -87,13 +98,13 @@ function RoomDetail({ id, token, onChanged }) {
   return (
     <div className="flex flex-col gap-3 p-3 bg-gray-50 rounded-xl">
       <div className="flex flex-wrap gap-2 items-center">
-        <span className="text-sm">Code <b>{d.room.code}</b> · host <button type="button" className="font-semibold hover:underline" onClick={() => openPlayer(d.room.hostId)}>{d.room.host}</button> · {d.room.topic ?? 'no topic'}{d.room.bigVia ? ` · big (${d.room.bigVia})` : ''}</span>
+        <span className="text-sm">Code <b>{d.room.code}</b>{d.room.format === 'teams' ? ` · Tug of War (${(d.room.teamNames ?? ['TEAM TEAL', 'TEAM PINK']).join(' v ')})` : ''} · host <button type="button" className="font-semibold hover:underline" onClick={() => openPlayer(d.room.hostId)}>{d.room.host}</button> · {d.room.topic ?? 'no topic'}{d.room.bigVia ? ` · big (${d.room.bigVia})` : ''}</span>
         <div className="flex-1" />
         <Btn onClick={rename}>Rename</Btn>
         {['open', 'scheduled'].includes(d.room.status) && <Btn variant="danger" onClick={close}>Close room</Btn>}
       </div>
       <Table
-        cols={['Player', 'State', "I'm in", 'Join ads', 'Last join']}
+        cols={['Player', 'State', "I'm in", 'Join ads', 'Last join', ...(d.room.format === 'teams' ? ['Side'] : [])]}
         empty="Nobody yet."
         rows={d.members.map(m => (
           <tr key={m.user_id} className="border-b border-gray-100">
@@ -102,6 +113,7 @@ function RoomDetail({ id, token, onChanged }) {
             <td className="px-4 py-2 text-xs">{m.rsvp ? 'yes' : ''}</td>
             <td className="px-4 py-2 tabular-nums">{m.ad_joins}</td>
             <td className="px-4 py-2 text-xs text-gray-500">{timeAgo(m.joined_at)}</td>
+            {d.room.format === 'teams' && <td className="px-4 py-2 text-xs">{m.team === 0 ? 'teal' : m.team === 1 ? 'pink' : ''}</td>}
           </tr>
         ))}
       />
@@ -113,7 +125,10 @@ function RoomDetail({ id, token, onChanged }) {
               <td className="px-4 py-2 text-xs">{fmtWhen(g.started_at)} · {g.status}</td>
               <td className="px-4 py-2 tabular-nums">{g.players}</td>
               <td className="px-4 py-2 tabular-nums">{g.pot_coins || ''}</td>
-              <td className="px-4 py-2 text-xs">{(g.results ?? []).slice(0, 3).map(r => `${r.place}. ${r.username} (${r.score})`).join(' · ')}</td>
+              <td className="px-4 py-2 text-xs">
+                {g.format === 'teams' && g.teams && <b>{g.teams.winner == null ? 'Dead heat' : `${g.teams.names?.[g.teams.winner] ?? 'Team'} won`} {g.teams.totals?.join('–')} · </b>}
+                {(g.results ?? []).slice(0, 3).map(r => `${r.place}. ${r.username} (${r.score})`).join(' · ')}
+              </td>
             </tr>
           ))}
         />
@@ -144,7 +159,7 @@ function RoomList({ token }) {
                 <td className="px-4 py-2 text-xs">{r.scheduled_at ? fmtWhen(r.scheduled_at) : timeAgo(r.last_active_at)}</td>
                 <td className="px-4 py-2 tabular-nums">{r.members} / {r.going}</td>
                 <td className="px-4 py-2 tabular-nums">{r.games}</td>
-                <td className="px-4 py-2"><Badge color={STATUS[r.status]}>{r.running ? 'game on' : r.status}</Badge>{r.big_via && <Badge color="bg-amber-100 text-amber-700">big</Badge>}</td>
+                <td className="px-4 py-2"><Badge color={STATUS[r.status]}>{r.running ? 'game on' : r.status}</Badge>{r.big_via && <Badge color="bg-amber-100 text-amber-700">big</Badge>}{r.format === 'teams' && <Badge color="bg-pink-100 text-pink-700">tug of war</Badge>}</td>
               </tr>
               {open === r.id && <tr><td colSpan={7} className="p-2"><RoomDetail id={r.id} token={token} onChanged={load} /></td></tr>}
             </Fragment>
