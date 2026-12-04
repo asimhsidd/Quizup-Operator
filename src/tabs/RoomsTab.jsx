@@ -159,7 +159,7 @@ function RoomList({ token }) {
                 <td className="px-4 py-2 text-xs">{r.scheduled_at ? fmtWhen(r.scheduled_at) : timeAgo(r.last_active_at)}</td>
                 <td className="px-4 py-2 tabular-nums">{r.members} / {r.going}</td>
                 <td className="px-4 py-2 tabular-nums">{r.games}</td>
-                <td className="px-4 py-2"><Badge color={STATUS[r.status]}>{r.running ? 'game on' : r.status}</Badge>{r.big_via && <Badge color="bg-amber-100 text-amber-700">big</Badge>}{r.format === 'teams' && <Badge color="bg-pink-100 text-pink-700">tug of war</Badge>}</td>
+                <td className="px-4 py-2"><Badge color={STATUS[r.status]}>{r.running ? 'game on' : r.status}</Badge>{r.big_via && <Badge color="bg-amber-100 text-amber-700">big</Badge>}{r.format === 'teams' && <Badge color="bg-pink-100 text-pink-700">tug of war</Badge>}{r.is_public && <Badge color="bg-teal-100 text-teal-700">open · {r.public_cc}</Badge>}</td>
               </tr>
               {open === r.id && <tr><td colSpan={7} className="p-2"><RoomDetail id={r.id} token={token} onChanged={load} /></td></tr>}
             </Fragment>
