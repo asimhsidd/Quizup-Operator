@@ -286,6 +286,49 @@ const READY_MIN_MATCHES = 30;
 function pct(n, total) { return total ? `${Math.round((n / total) * 100)}%` : '—'; }
 function secs(ms) { return ms == null ? '—' : `${(ms / 1000).toFixed(ms < 10_000 ? 1 : 0)}s`; }
 
+// Bot-hosted open rooms (docs/public-rooms-plan.md §5 in the app repo), per country: rooms bots
+// opened, how many a person joined and played, the people who came, and those of them who later
+// hosted a room of their own. The evidence for fewer bot rooms.
+function BotRooms({ rows }) {
+  return (
+    <div className="mt-5">
+      <h4 className="font-extrabold text-[#1A1A2E] text-sm mb-1">Bot rooms</h4>
+      <div className="text-xs text-gray-400 mb-2">
+        Open rooms hosted by bots (Config → Rooms → Bot hosts). Joined: a person came in. Played: at least one game finished.
+        Later hosted: people who came and afterwards made a room of their own.
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="text-left text-xs text-gray-400 border-b border-gray-100">
+              <th className="px-3 py-2">Country</th>
+              <th className="px-3 py-2">Opened</th>
+              <th className="px-3 py-2">Joined</th>
+              <th className="px-3 py-2">Played</th>
+              <th className="px-3 py-2">Games</th>
+              <th className="px-3 py-2">People</th>
+              <th className="px-3 py-2">Later hosted</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(r => (
+              <tr key={r.country ?? '—'} className="border-b border-gray-50">
+                <td className="px-3 py-2 font-semibold text-[#1A1A2E]">{r.country ?? '—'}</td>
+                <td className="px-3 py-2">{r.opened}</td>
+                <td className="px-3 py-2">{r.joined} <span className="text-gray-400">{pct(r.joined, r.opened)}</span></td>
+                <td className="px-3 py-2">{r.played} <span className="text-gray-400">{pct(r.played, r.opened)}</span></td>
+                <td className="px-3 py-2">{r.games}</td>
+                <td className="px-3 py-2">{r.people}</td>
+                <td className="px-3 py-2 font-bold">{r.later_hosted} <span className="text-gray-400 font-normal">{pct(r.later_hosted, r.people)}</span></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 function QueueHealth({ token }) {
   const [days, setDays] = useState(7);
   const [data, setData] = useState(null);
@@ -389,6 +432,7 @@ function QueueHealth({ token }) {
           </div>
         </>
       )}
+      {data?.botRooms?.length > 0 && <BotRooms rows={data.botRooms} />}
     </div>
   );
 }
@@ -631,6 +675,7 @@ export default function BotsTab({ token }) {
                           : <div className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center text-xs font-bold shrink-0">{bot.username[0]}</div>
                         }
                         <span className="font-semibold text-[#1A1A2E]">{bot.username}</span>
+                        {bot.bot_role === 'host' && <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-pink-100 text-pink-700" title="Hosts open rooms; no other bot job">Room host</span>}
                       </div>
                     </td>
                     <td className="px-4 py-3 text-gray-500 text-xs">
