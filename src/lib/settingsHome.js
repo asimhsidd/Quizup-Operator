@@ -29,6 +29,9 @@ const KEY_HOME = {
   discover_bot_slots:    { tab: 'bots' },
   leaderboard_bot_slots: { tab: 'bots' },
   nearby_bot_slots:      { tab: 'bots' },
+  bot_busy_weekday:      { tab: 'bots' },
+  bot_busy_weekend:      { tab: 'bots' },
+  bot_market_tz:         { tab: 'bots' },
   crown_min_players:     { tab: 'world', view: 'crowns' },
   crown_min_xp:          { tab: 'world', view: 'crowns' },
   // The agent's model sits with the other models, but its price and model are the agent's business too

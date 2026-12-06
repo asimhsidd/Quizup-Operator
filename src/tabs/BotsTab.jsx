@@ -524,7 +524,8 @@ export default function BotsTab({ token }) {
     { key: 'challenge_weight_player',                label: 'Challenge topic: theirs',  unit: 'weight', isMs: false, hint: 'Weight for one of the player\'s own topics (most played, rising, looked at). The three weights are relative: 50 · 50 · 0 is half and half. 0 = never (default 50)' },
     { key: 'challenge_weight_bot',                   label: 'Challenge topic: bot\'s favourite', unit: 'weight', isMs: false, hint: 'Weight for one of the challenging bot\'s three favourite topics. 0 = never (default 50)' },
     { key: 'challenge_weight_new',                   label: 'Challenge topic: new to them', unit: 'weight', isMs: false, hint: 'Weight for a topic the player has never played: one they looked at, or one of the 10 most popular in their country. Turns topics into favourites. 0 = off (default 0)' },
-    { key: 'queue_seed_topics',                      label: 'Topics with a bot waiting', unit: '', isMs: false, hint: 'Topics that keep a bot waiting in their queue, so the header pill shows a match to join. 0 turns it off (default 3)' },
+    { key: 'queue_seed_topics',                      label: 'Topics with a bot waiting', unit: '', isMs: false, hint: 'Topics that keep a bot waiting in their queue at the market\'s busiest hour, so the header pill shows a match to join; quieter hours get fewer by the busy hours below. 0 turns it off (default 3)' },
+    { key: 'queue_seed_min',                         label: 'Topics with a bot waiting at night', unit: '', isMs: false, hint: 'Never fewer than this, however quiet the hour, filled by bots awake in their own time (default 2)' },
     { key: 'queue_seed_pool',                        label: 'Popular pool',            unit: '',  isMs: false, hint: 'Those topics are drawn from this many of the ones people played most this week, then this month. Slots it can\'t fill go to discovery (default 30)' },
     { key: 'queue_seed_discovery',                   label: 'Discovery topics',        unit: '',  isMs: false, hint: 'How many of them walk the library instead: new topics first, then the ones longest without a bot, one per category. 0 = popular only, unless popular runs short (default 1)' },
     { key: 'queue_seed_per_topic',                   label: 'Bots waiting per topic',  unit: '',  isMs: false, hint: 'How many bots wait in each of those topics (default 1)' },
@@ -732,7 +733,7 @@ export default function BotsTab({ token }) {
         />
       )}
 
-      <SettingsSection token={token} tab="bots" title="Bots in lists and clans" />
+      <SettingsSection token={token} tab="bots" title="Bots in lists and clans, and their busy hours" />
     </div>
   );
 }
