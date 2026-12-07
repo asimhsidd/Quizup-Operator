@@ -65,7 +65,7 @@ const TABS = [
   { id: 'bots',       label: 'Bots',       subtitle: 'Synthetic players and behaviour', Icon: Gamepad2 },
   { id: 'live',       label: 'KWIZ Live',  subtitle: 'Events, schedules and prizes', Icon: Radio },
   { id: 'rooms',      label: 'Rooms',      subtitle: 'Private rooms: what they earn, the rooms, and their settings', Icon: DoorOpen },
-  { id: 'world',      label: 'Game world', subtitle: 'Clans, missions, crowns, rivals and Discover', Icon: Globe2 },
+  { id: 'world',      label: 'Game world', subtitle: 'Clans, missions, crowns, rivals, Discover and the player journey', Icon: Globe2 },
   { id: 'comms',      label: 'Comms',      subtitle: 'Push campaigns and the launch waitlist', Icon: Megaphone },
   { id: 'economy',    label: 'Economy',    subtitle: 'Coins, purchases, KWIZ+, ads, the store and its pricing', Icon: Coins },
   { id: 'audit',      label: 'Audit log',  subtitle: 'Every change, by whom', Icon: ScrollText },
@@ -74,7 +74,7 @@ const TABS = [
 ];
 
 // View names for the settings search ("Game world · Missions")
-const VIEW_LABELS = { store: 'Store & pricing', clans: 'Clans', missions: 'Missions', crowns: 'Crowns', discover: 'Discover' };
+const VIEW_LABELS = { store: 'Store & pricing', clans: 'Clans', missions: 'Missions', crowns: 'Crowns', discover: 'Discover', journey: 'Journey' };
 
 const NAV_GROUPS = [
   { label: 'Command', ids: ['inbox', 'agent', 'analytics'] },

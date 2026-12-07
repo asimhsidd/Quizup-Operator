@@ -320,7 +320,76 @@ function Discover({ token }) {
   );
 }
 
-const VIEWS = [['clans', 'Clans'], ['missions', 'Missions'], ['crowns', 'Crowns'], ['rivals', 'Rivals'], ['discover', 'Discover']];
+// The player journey (Quizup docs/journey-plan.md §7): the rungs players stand on now, the ladder
+// by sign-up week, and every next-step card per placement.
+const share = (a, b) => (b ? `${Math.round((a / b) * 100)}%` : '—');
+function Journey({ token }) {
+  const [days, setDays] = useState(30);
+  const [by, setBy] = useState(7);
+  const { data: d, error } = useAdmin(`/admin/journey?weeks=8&days=${days}`, token);
+  if (error) return <p className="text-sm text-red-600">{error}</p>;
+  if (!d) return <Spinner />;
+  const total = d.now.reduce((a, r) => a + r.players, 0);
+  return (
+    <div className="flex flex-col gap-5">
+      <p className="text-xs text-gray-500 max-w-2xl">
+        Rungs: {d.rungs.map((r, i) => `${i} ${r}`).join(' · ')}. A rung is recorded the first time the app
+        asks after it's reached, and never goes down. The two steps to watch: 2 → 3 (does anyone bring a
+        person in?) and 4 → 5 (do guests become hosts?).
+      </p>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-7">
+        {d.rungs.map((r, i) => {
+          const c = d.now.find(x => x.rung === i)?.players ?? 0;
+          return <StatCard key={r} label={`${i} ${r}`} value={n(c)} sub={share(c, total)} />;
+        })}
+      </div>
+      <div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <SectionHeading>The ladder by sign-up week</SectionHeading>
+          <Pills options={[[1, 'By day 1'], [7, 'By day 7'], [30, 'By day 30']]} value={by} onChange={setBy} />
+        </div>
+        <Table
+          cols={['Week of', 'Players', ...d.rungs.slice(1).map((r, i) => `${i + 1} ${r}`)]}
+          empty="No sign-ups in the last 8 weeks"
+          rows={d.cohorts.map(c => (
+            <tr key={c.week} className="border-b border-gray-100">
+              <td className="px-4 py-2 font-semibold text-[#1A1A2E]">{c.week}</td>
+              <td className="px-4 py-2 tabular-nums">{n(c.players)}</td>
+              {[1, 2, 3, 4, 5, 6].map(r => (
+                <td key={r} className="px-4 py-2 tabular-nums">{share(c.reached[r]?.[by] ?? 0, c.players)}</td>
+              ))}
+            </tr>
+          ))}
+        />
+      </div>
+      <div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <SectionHeading>Next-step cards</SectionHeading>
+          <Pills options={[[7, '7 days'], [30, '30 days'], [90, '90 days']]} value={days} onChange={setDays} />
+        </div>
+        <p className="text-xs text-gray-500 mb-2">
+          Converted: the card's step was reached within 7 days. Flagged for a rewrite: {n(d.flag.minShows)}+ shows under {Math.round(d.flag.tapRate * 100)}% taps.
+        </p>
+        <Table
+          cols={['Card', 'Where', 'Shown', 'Tapped', 'Dismissed', 'Converted']}
+          empty="No cards shown yet"
+          rows={d.cards.map(c => (
+            <tr key={`${c.card}|${c.moment}`} className={`border-b border-gray-100 ${c.flagged ? 'bg-red-50' : ''}`}>
+              <td className="px-4 py-2 font-mono text-xs text-[#1A1A2E]">{c.card}{c.flagged && <span className="ml-2 font-sans font-semibold text-red-600">rewrite</span>}</td>
+              <td className="px-4 py-2 text-gray-500">{c.moment || '—'}</td>
+              <td className="px-4 py-2 tabular-nums">{n(c.shown)}</td>
+              <td className="px-4 py-2 tabular-nums">{n(c.tapped)} <span className="text-gray-400">{share(c.tapped, c.shown)}</span></td>
+              <td className="px-4 py-2 tabular-nums">{n(c.dismissed)}</td>
+              <td className="px-4 py-2 tabular-nums">{n(c.converted)} <span className="text-gray-400">{share(c.converted, c.shown)}</span></td>
+            </tr>
+          ))}
+        />
+      </div>
+    </div>
+  );
+}
+
+const VIEWS = [['clans', 'Clans'], ['missions', 'Missions'], ['crowns', 'Crowns'], ['rivals', 'Rivals'], ['discover', 'Discover'], ['journey', 'Journey']];
 
 export default function GameWorldTab({ token }) {
   const [view, setView] = useState('clans');
@@ -338,6 +407,7 @@ export default function GameWorldTab({ token }) {
         {view === 'crowns' && <Crowns token={token} />}
         {view === 'rivals' && <Rivals token={token} />}
         {view === 'discover' && <Discover token={token} />}
+        {view === 'journey' && <Journey token={token} />}
       </div>
       <SettingsSection key={view} token={token} tab="world" view={view} />
     </div>

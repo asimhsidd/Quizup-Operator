@@ -15,6 +15,7 @@ const GROUP_HOME = {
   'Missions':           { tab: 'world', view: 'missions' },
   'Clans & crowns':     { tab: 'world', view: 'clans' },
   'Social & discovery': { tab: 'world', view: 'discover' },
+  'Journey':            { tab: 'world', view: 'journey' },
   'Content':            { tab: 'library' },
   'Safety':             { tab: 'safety' },
   'Comms':              { tab: 'comms' },
