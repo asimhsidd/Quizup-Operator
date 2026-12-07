@@ -239,10 +239,77 @@ function Crons({ token }) {
   );
 }
 
+// Prepare for maintenance: the API stops starting games and waits for the ones on to finish
+// (Quizup lib/maintenance.js). Every deploy from CI does this by itself; this is for an
+// upgrade that isn't a push (Postgres, the server, Coolify). Green = go ahead, then Done.
+// Players not in a game see "We're updating KWIZ" meanwhile; solo games don't hold it up.
+const mmss = ms => { const t = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
+
+function Maintenance({ token }) {
+  const { addToast } = useToastStore();
+  const [m, setM] = useState(null);
+  const [busy, setBusy] = useState(false);
+  async function load() {
+    try { setM(await adminFetch('/admin/maintenance', {}, token)); } catch { /* the Health card shows an API that's down */ }
+  }
+  useEffect(() => { load(); }, []);
+  // Every 3 s while draining; every 15 s otherwise, to catch a drain a CI deploy started
+  useEffect(() => {
+    const t = setInterval(load, m?.draining ? 3000 : 15_000);
+    return () => clearInterval(t);
+  }, [m?.draining]);
+  async function act(action) {
+    if (action === 'start' && !confirm('Prepare for maintenance?\n\nNo new 1v1 match, room game or Live event starts, and players not in a game see "We\'re updating KWIZ" until you press Done (or Cancel). Games on now play to the end, 8 minutes at most.')) return;
+    setBusy(true);
+    try { setM(await adminFetch('/admin/maintenance', { method: 'POST', body: { action } }, token)); }
+    catch (err) { addToast(err.message, 'error'); }
+    finally { setBusy(false); }
+  }
+  if (!m) return null;
+  const g = m.games ?? {};
+  const counts = `${n(g.matches)} 1v1 · ${n(g.rooms)} room · ${n(g.live)} Live`;
+  if (!m.draining) {
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E0E0E0] bg-white px-4 py-3">
+        <p className="text-sm text-gray-600">
+          <span className="font-bold text-[#1A1A2E]">Maintenance</span> · games on now: {counts}. Deploys from CI drain by themselves; use this before any other upgrade.
+        </p>
+        <Btn variant="coral" disabled={busy} onClick={() => act('start')}>Prepare for maintenance</Btn>
+      </div>
+    );
+  }
+  const now = Date.now();
+  return (
+    <div className={`flex flex-col gap-3 rounded-xl border px-4 py-3 ${m.ready ? 'border-green-300 bg-green-50' : 'border-amber-300 bg-amber-50'}`}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <span className={`h-3 w-3 rounded-full ${m.ready ? 'bg-green-500' : 'animate-pulse bg-amber-500'}`} />
+          <p className="text-sm font-bold text-[#1A1A2E]">
+            {m.ready
+              ? (m.why === 'cap' ? `Ready to upgrade: 8 minutes up, ${n(m.left)} game(s) still on will reconnect` : 'Ready to upgrade: every game has finished')
+              : `Draining: waiting on ${n(m.left)} game(s)`}
+          </p>
+        </div>
+        <div className="flex gap-1.5">
+          {m.ready && <Btn variant="success" disabled={busy} onClick={() => act('done')}>Done</Btn>}
+          <Btn variant="ghost" disabled={busy} onClick={() => act('cancel')}>Cancel</Btn>
+        </div>
+      </div>
+      <p className="text-xs text-gray-600">
+        {counts} on · started {m.via === 'deploy' ? 'by a CI deploy' : `by ${m.by} in the Operator`} {timeAgo(new Date(m.since).toISOString())}
+        {!m.ready && ` · ready at the latest in ${mmss(m.capAt - now)}`}
+        {` · ends by itself in ${mmss(m.expiresAt - now)} if nobody presses Done`}
+      </p>
+      <p className="text-xs text-gray-500">New games are refused and players not in a game see "We're updating KWIZ". A restart of the API clears this by itself; for anything else press Done when you've finished.</p>
+    </div>
+  );
+}
+
 export default function SystemTab({ token }) {
   const [view, setView] = useState('errors');
   return (
     <div className="flex flex-col gap-6">
+      <Maintenance token={token} />
       <div>
         <h2 className="mb-3 text-lg font-bold text-[#1A1A2E]">Health</h2>
         <Health token={token} />
