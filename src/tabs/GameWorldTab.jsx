@@ -320,6 +320,127 @@ function Discover({ token }) {
   );
 }
 
+// The first run (Quizup docs/first-run-plan.md §8): per sign-up week, how many reached each step
+// of the first session and the first week, as a share of sign-ups, and the median time from
+// sign-up to it. Time to the first question is the number to watch (target under 30 s).
+const dur = s => (s == null ? '' : s < 120 ? `${s}s` : s < 7200 ? `${Math.round(s / 60)}m` : s < 172800 ? `${Math.round(s / 3600)}h` : `${Math.round(s / 86400)}d`);
+function FirstRun({ ftue }) {
+  const steps = ftue.steps.filter(st => st.key !== 'signed_up');
+  return (
+    <div>
+      <SectionHeading>First run (new players' first session and week)</SectionHeading>
+      <p className="text-xs text-gray-500 mb-2 max-w-2xl">
+        Share of the week's sign-ups (people, not bots) who reached each step, and the median time from sign-up
+        to it. Steps the app reports (Reached Home, first match search and question, Made it theirs) count only
+        with the new first run on (Settings → Journey → New first run).
+      </p>
+      <Table
+        cols={['Week of', 'Signed up', ...steps.map(st => st.label)]}
+        empty="No sign-ups in the last 8 weeks"
+        rows={ftue.cohorts.map(c => {
+          const base = c.steps.signed_up?.players ?? 0;
+          return (
+            <tr key={c.week} className="border-b border-gray-100">
+              <td className="px-4 py-2 font-semibold text-[#1A1A2E] whitespace-nowrap">{c.week}</td>
+              <td className="px-4 py-2 tabular-nums">{n(base)}</td>
+              {steps.map(st => {
+                const v = c.steps[st.key];
+                return (
+                  <td key={st.key} className="px-4 py-2 tabular-nums whitespace-nowrap">
+                    {share(v?.players ?? 0, base)} <span className="text-gray-400">{dur(v?.medianS)}</span>
+                  </td>
+                );
+              })}
+            </tr>
+          );
+        })}
+      />
+    </div>
+  );
+}
+
+// The starter topics a new player's first match offers (Quizup docs/first-run-plan.md §4.6): three
+// big buttons on YOUR FIRST MATCH. A country's own come first, then the everywhere ones (no
+// country), by rank; one that isn't playable (off, not ready, or under 50 questions) is skipped,
+// and flagship topics fill any gap.
+function StarterTopics({ token }) {
+  const [list, setList] = useState(null);
+  const [q, setQ] = useState('');
+  const [found, setFound] = useState([]);
+  const [msg, setMsg] = useState('');
+  const [dirty, setDirty] = useState(false);
+  useEffect(() => {
+    adminFetch('/admin/starters', {}, token).then(d => setList(d.starters)).catch(e => setMsg(e.message));
+  }, [token]);
+  useEffect(() => {
+    if (q.trim().length < 2) { setFound([]); return undefined; }
+    const t = setTimeout(() => {
+      adminFetch(`/admin/topics?search=${encodeURIComponent(q.trim())}&limit=8`, {}, token)
+        .then(d => setFound(d.topics ?? [])).catch(() => setFound([]));
+    }, 250);
+    return () => clearTimeout(t);
+  }, [q, token]);
+  if (!list) return msg ? <p className="text-sm text-red-600">{msg}</p> : <Spinner />;
+
+  const edit = (id, patch) => { setList(l => l.map(t => (t.id === id ? { ...t, ...patch } : t))); setDirty(true); };
+  const remove = id => { setList(l => l.filter(t => t.id !== id)); setDirty(true); };
+  const add = t => {
+    if (!list.some(x => x.id === t.id)) {
+      setList(l => [...l, { id: t.id, name: t.name, rank: l.length + 1, countries: null, question_count: t.question_count, playable: null }]);
+      setDirty(true);
+    }
+    setQ(''); setFound([]);
+  };
+  const save = async () => {
+    setMsg('');
+    try {
+      const d = await adminFetch('/admin/starters', { method: 'PUT', body: { starters: list.map(t => ({ id: t.id, rank: Number(t.rank), countries: t.countries?.length ? t.countries : null })) } }, token);
+      setList(d.starters); setDirty(false); setMsg('Saved');
+    } catch (e) { setMsg(e.message); }
+  };
+
+  return (
+    <div>
+      <SectionHeading>Starter topics (a new player's first match)</SectionHeading>
+      <p className="text-xs text-gray-500 mb-2 max-w-2xl">
+        Three show. A country's own come first, then the ones with no country, lowest rank first. Not playable
+        (off, not ready, or under 50 questions) is skipped, and the most played flagship topics fill the gap.
+      </p>
+      <Table
+        cols={['Topic', 'Rank', 'Countries (blank: everywhere)', 'Questions', '']}
+        empty="No starters: flagship topics are offered"
+        rows={list.map(t => (
+          <tr key={t.id} className={`border-b border-gray-100 ${t.playable === false ? 'bg-red-50' : ''}`}>
+            <td className="px-4 py-2 font-semibold text-[#1A1A2E]">{t.name}{t.playable === false && <span className="ml-2 text-xs font-semibold text-red-600">not playable</span>}</td>
+            <td className="px-4 py-2"><input type="number" min={1} max={99} value={t.rank} onChange={e => edit(t.id, { rank: e.target.value })} className="w-16 px-2 py-1 border border-gray-200 rounded" /></td>
+            <td className="px-4 py-2"><input value={(t.countries ?? []).join(', ')} placeholder="everywhere"
+              onChange={e => edit(t.id, { countries: e.target.value.toUpperCase().split(/[\s,]+/).filter(Boolean) })}
+              className="w-32 px-2 py-1 border border-gray-200 rounded" /></td>
+            <td className="px-4 py-2 tabular-nums">{n(t.question_count ?? 0)}</td>
+            <td className="px-4 py-2"><Btn variant="danger" onClick={() => remove(t.id)}>Remove</Btn></td>
+          </tr>
+        ))}
+      />
+      <div className="mt-2 flex flex-wrap items-start gap-3">
+        <div className="relative">
+          <input value={q} onChange={e => setQ(e.target.value)} placeholder="Add a topic…" className="w-64 px-3 py-1.5 border border-gray-200 rounded-lg text-sm" />
+          {found.length > 0 && (
+            <div className="absolute z-10 mt-1 w-64 bg-white border border-gray-200 rounded-lg shadow">
+              {found.map(t => (
+                <button key={t.id} type="button" onClick={() => add(t)} className="block w-full text-left px-3 py-1.5 text-sm hover:bg-gray-50">
+                  {t.name} <span className="text-gray-400">{n(t.question_count ?? 0)} q</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+        <Btn variant="primary" disabled={!dirty} onClick={save}>Save starters</Btn>
+        {msg && <span className="text-xs text-gray-500 self-center">{msg}</span>}
+      </div>
+    </div>
+  );
+}
+
 // The player journey (Quizup docs/journey-plan.md §7): the rungs players stand on now, the ladder
 // by sign-up week, and every next-step card per placement.
 const share = (a, b) => (b ? `${Math.round((a / b) * 100)}%` : '—');
@@ -362,6 +483,8 @@ function Journey({ token }) {
           ))}
         />
       </div>
+      {d.ftue && <FirstRun ftue={d.ftue} />}
+      <StarterTopics token={token} />
       <div>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <SectionHeading>Next-step cards</SectionHeading>
