@@ -254,6 +254,11 @@ function makeShoe(parent, far) {
  * band in the team colour, or the player's initial on a colour. It floats above the
  * puller's cap and rides the body's sway; the character itself is untouched.
  * Sizes are in art px (x SCALE = scene px): R 110 is a ~45 px sticker in the 800 px scene. */
+// changeLook's growth, in art px: from the middle of the head (at), out to r (the soft rim's
+// inner edge then clears the far corners of the body), starting when the face is `from` of the way;
+// the legs take their colours when the rim reaches the waist
+const GROW = { at: [326, 190], r: 640, soft: 0.25, from: 0.6, waist: 400 };
+const ease = (u) => (u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2); // a sliding face's ease
 const TAG = { head: [318, 91], R: 110, lift: 26, ink: 16, band: 12 };
 const FOIL = ['#FF4D8D', '#FFE14D', '#3DDC84', '#2EC4D6', '#8B5CF6', '#FF4D8D'];
 const TEAM_FILL = { blue: '#09a7a2', pink: '#ec4d7c' };
@@ -340,6 +345,17 @@ function Puller(layer, c, scene) {
   this.seat = el('path', { fill: 'none', stroke: INK, 'stroke-width': OUTLINE_W, 'stroke-linecap': 'round' }, this.g);
   this.pocket = el('path', { fill: 'none', stroke: jeans(false).stitch, 'stroke-width': 2.6, 'stroke-dasharray': '6 5', 'stroke-linecap': 'round' }, this.g);
   this.body = art('body');
+  // the next character (changeLook): it spreads out from the head as a sliding face lands on it,
+  // through a mask: a soft-edged circle on the head that grows
+  this.next = art('next');
+  const mid = `pm${++uid}`;
+  const mask = el('mask', { id: mid, maskUnits: 'userSpaceOnUse', x: -400, y: -400, width: 1800, height: 1800 }, this.g);
+  const grad = el('radialGradient', { id: `${mid}g` }, mask);
+  for (const [o, c2] of [[0, '#fff'], [1 - GROW.soft, '#fff'], [1, '#000']]) el('stop', { offset: o, 'stop-color': c2 }, grad);
+  this.grow = el('circle', { cx: GROW.at[0], cy: GROW.at[1], r: 0, fill: `url(#${mid}g)` }, mask);
+  this.maskRef = `url(#${mid})`;
+  this.next.setAttribute('display', 'none');
+  this.swap = null;
   this.tag = new Sticker(this.g, shirtOf(c), this.dir);
   this.look = undefined;
   this.setLook(null);
@@ -350,36 +366,58 @@ function Puller(layer, c, scene) {
  * from the player's chosen puller, or null for the slot's own picture (its side's colour + skin).
  */
 const lookKey = (look) => (look ? `${look.href}|${look.box ?? ''}|${JSON.stringify(look.vars ?? {})}` : null);
+const placeImage = (img, look, c) => {
+  const [x, y, width, height] = look?.box ?? BODY_BOX;
+  for (const [k, v] of Object.entries({ x, y, width, height })) img.setAttribute(k, v);
+  setHref(img, look?.href ?? BODIES[`${shirtOf(c)}-${c.skin}`]);
+};
 Puller.prototype.setLook = function (look) {
-  clearTimeout(this.lookTimer);
-  this.body.getAnimations?.().forEach(a => a.cancel()); // a fade cut short: shown again
+  if (this.swap) { this.swap = null; this.next.setAttribute('display', 'none'); }
   const key = lookKey(look);
   if (key === this.look) return;
   this.look = key;
-  const [x, y, width, height] = look?.box ?? BODY_BOX;
-  for (const [k, v] of Object.entries({ x, y, width, height })) this.body.setAttribute(k, v);
-  setHref(this.body, look?.href ?? BODIES[`${shirtOf(this.c)}-${this.c.skin}`]);
+  placeImage(this.body, look, this.c);
+  this.dressLegs(look);
+};
+Puller.prototype.dressLegs = function (look) { // trousers and ankles
   const vars = Object.entries(look?.vars ?? {}).map(([k, v]) => `${k}:${v}`).join(';');
   this.g.setAttribute('style', vars ? `${this.style};${vars}` : this.style);
 };
 
 /**
- * A new player takes this puller (a face sliding along in a team room): the old character pulls
- * on until the face lands (afterMs), then blinks into the new one with a puff of dust. Never empty.
+ * A new player takes this puller (a face moving in a team room). The new character comes in on the
+ * face's own clock (ms, the same ease, stepped in the same frame), so the two move as one:
+ *  slide: the face slides along from another puller. The old character pulls on, whole, while the
+ *    face travels; as it comes in to land (the last GROW.from of its ease) the new one spreads out
+ *    from the head, under the face, and is whole on the frame the face lands;
+ *  !slide: the face grows or squeezes in place; the new character dissolves in with it.
+ * When the face lands the legs take the new colours and a puff of dust goes up.
  */
-Puller.prototype.changeLook = function (look, afterMs) {
-  if (lookKey(look) === this.look) { this.setLook(look); return; } // (cancels a swap under way)
-  clearTimeout(this.lookTimer);
-  const BLINK = 110;
-  const fade = (from, to) => this.body.animate?.([{ opacity: from }, { opacity: to }], { duration: BLINK, fill: 'forwards' });
-  this.lookTimer = setTimeout(() => {
-    fade(1, 0.15);
-    this.lookTimer = setTimeout(() => {
-      this.setLook(look);
-      fade(0.15, 1);
-      if (this.fistX != null) this.scene.dust(this.toScene([520, FOOT_BOTTOM]), 1.2);
-    }, BLINK);
-  }, Math.max(0, afterMs - BLINK));
+Puller.prototype.changeLook = function (look, ms, slide = false) {
+  if (lookKey(look) === this.look) { this.setLook(look); return; }
+  placeImage(this.next, look, this.c);
+  this.next.removeAttribute('display');
+  if (slide) {
+    this.next.setAttribute('mask', this.maskRef);
+    this.next.setAttribute('opacity', 1);
+  } else {
+    this.next.removeAttribute('mask');
+  }
+  this.swap = { look, t: 0, ms: Math.max(1, ms), slide };
+  this.stepSwap(0);
+};
+Puller.prototype.stepSwap = function (dt) {
+  const sw = this.swap;
+  sw.t += dt * 1000;
+  const u = Math.min(1, sw.t / sw.ms), e = ease(u);
+  if (sw.slide) {
+    const g = clamp((e - GROW.from) / (1 - GROW.from), 0, 1);
+    this.grow.setAttribute('r', f(GROW.r * g)); // on the face's own ease: it settles as the face does
+    if (!sw.legs && GROW.r * g * (1 - GROW.soft) >= GROW.waist) { sw.legs = true; this.dressLegs(sw.look); } // as it reaches them
+  } else this.next.setAttribute('opacity', f(e));
+  if (u < 1) return;
+  this.setLook(sw.look);
+  if (this.fistX != null) this.scene.dust(this.toScene([520, FOOT_BOTTOM]), 1.2);
 };
 
 // art coordinates -> scene coordinates (for dust)
@@ -405,6 +443,7 @@ Puller.prototype.pose = function (fistX, dt, team) {
   this.shadow.setAttribute('cy', f(FOOT_BOTTOM - 2 - this.drop));
   this.g.setAttribute('transform', `translate(${f(fistX)} ${f(this.fistY)}) scale(${f(this.dir * SCALE)} ${SCALE}) translate(${-FIST[0]} ${-FIST[1]})`);
   this.body.setAttribute('transform', `rotate(${f(theta * DEG)} ${FIST[0]} ${FIST[1]})`);
+  if (this.swap) this.next.setAttribute('transform', `rotate(${f(theta * DEG)} ${FIST[0]} ${FIST[1]})`);
   const head = rotAbout(TAG.head, FIST, theta); // above the cap, staying upright
   this.tag.g.setAttribute('transform', `translate(${f(head[0])} ${f(head[1] - TAG.R - TAG.lift)})`);
   this.tagAt = this.toScene([head[0], head[1] - TAG.R - TAG.lift]); // for a face sliding between pullers
@@ -578,7 +617,7 @@ export function createTug(svg, opts = {}) {
   function stepFlights(dt) {
     flights = flights.filter((fl) => {
       fl.t += dt * 1000;
-      const u = Math.min(1, fl.t / fl.ms), e = u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2;
+      const u = Math.min(1, fl.t / fl.ms), e = ease(u);
       const [ax, ay] = fl.from(), [bx, by] = fl.to();
       const x = ax + (bx - ax) * e, y = ay + (by - ay) * e - Math.sin(Math.PI * e) * fl.arc;
       const k = fl.scale ? fl.scale[0] + (fl.scale[1] - fl.scale[0]) * (u * u) : 1;
@@ -627,7 +666,7 @@ export function createTug(svg, opts = {}) {
       surgeAmp = team === 'blue' ? -amount : amount; surgeT = -HOLD; kick = 0;
       held = pos; vel *= 0.2; wander = wanderTo = 0;
     },
-    destroy() { stopped = true; clearTimeout(slideTimer); for (const p of pullers) { clearTimeout(p.tag.timer); clearTimeout(p.lookTimer); } svg.replaceChildren(); },
+    destroy() { stopped = true; clearTimeout(slideTimer); for (const p of pullers) clearTimeout(p.tag.timer); svg.replaceChildren(); },
     get position() { return pos; },
     // players: { blue: [front, back], pink: [front, back] }, each { name, avatarUrl } or null
     // opts: { pop, delay } for a new face taking a cap (Sticker.set)
@@ -638,29 +677,33 @@ export function createTug(svg, opts = {}) {
       // each puller wears its player's look (a chosen puller); sliding, it changes as the face lands
       if (!opts.slide) { for (const p of pullers) { p.setLook(want(p)?.look ?? null); p.tag.set(want(p), opts); } return; }
       const go = () => {
-        for (const p of pullers) p.changeLook(want(p)?.look ?? null, 650);
         const keyOf = (pl) => (pl ? `${pl.name ?? ''}|${pl.avatarUrl ?? ''}|${pl.holo ? 1 : 0}` : null);
         const before = pullers.map((p) => ({ p, key: p.tag.key, player: p.tag.player }));
         const after = new Set(pullers.map((p) => keyOf(want(p))));
-        const SQUEEZE = 200;
+        const SQUEEZE = 200, SLIDE = 650;
         for (const p of pullers) {
           const next = want(p), key = keyOf(next);
-          if (key === p.tag.key) continue;
+          if (key === p.tag.key) { p.setLook(next?.look ?? null); continue; }
           const old = before.find((b) => b.p === p);
           const leaving = old.key && !after.has(old.key);
           // the old face squeezes away on its own spot
           if (leaving) fly(p.c.team, old.player, () => p.tagAt, () => p.tagAt, SQUEEZE, null, { arc: 0, scale: [1, 0] });
           const src = before.find((b) => b.key === key && b.p !== p && b.p.c.team === p.c.team);
           p.tag.set(next);
-          if (!next) continue;
+          if (!next) { p.changeLook(null, SQUEEZE); continue; } // the slot's own puller dissolves back in
           p.tag.g.setAttribute('opacity', 0);
           const show = () => { if (p.tag.key === key) p.tag.g.setAttribute('opacity', 1); };
-          if (src) { fly(p.c.team, next, () => src.p.tagAt, () => p.tagAt, 650, show, { arc: 0 }); continue; } // straight along, no hop
+          if (src) { // straight along, no hop; the character is painted on behind the face, on its clock
+            fly(p.c.team, next, () => src.p.tagAt, () => p.tagAt, SLIDE, show, { arc: 0 });
+            p.changeLook(next.look ?? null, SLIDE, true);
+            continue;
+          }
           // a new face grows where the old one was
           clearTimeout(p.tag.timer);
           p.tag.timer = setTimeout(() => {
             if (p.tag.key !== key) return;
             p.tag.g.setAttribute('opacity', 1);
+            p.changeLook(next.look ?? null, 300); // dissolves in as the face grows
             if (typeof p.tag.pop.animate === 'function') {
               p.tag.pop.animate([{ transform: 'scale(0)' }, { transform: 'scale(1.15)', offset: 0.65 }, { transform: 'scale(1)' }], { duration: 300, easing: 'ease-out' });
             }
@@ -762,6 +805,7 @@ export function createTug(svg, opts = {}) {
     for (const p of pullers) p.pose(ropeCenter - p.dir * p.c.gap, dt, effort[p.c.team]);
     stepPuffs(dt);
     stepFlights(dt);
+    for (const p of pullers) if (p.swap) p.stepSwap(dt); // after the flights: a face and its character on one clock
 
     const dips = ['blue', 'pink'].map((t) => backOf[t].drop * SCALE);
     drawRope(backOf.blue.fistX, backOf.pink.fistX, pos * TRAVEL, ...dips);
