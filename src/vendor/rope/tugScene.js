@@ -349,8 +349,11 @@ function Puller(layer, c, scene) {
  * Dress this puller (docs/pullers-plan.md): look = { href, box: [x, y, w, h], vars: { '--jn0': … } }
  * from the player's chosen puller, or null for the slot's own picture (its side's colour + skin).
  */
+const lookKey = (look) => (look ? `${look.href}|${look.box ?? ''}|${JSON.stringify(look.vars ?? {})}` : null);
 Puller.prototype.setLook = function (look) {
-  const key = look ? `${look.href}|${look.box ?? ''}|${JSON.stringify(look.vars ?? {})}` : null;
+  clearTimeout(this.lookTimer);
+  this.body.getAnimations?.().forEach(a => a.cancel()); // a fade cut short: shown again
+  const key = lookKey(look);
   if (key === this.look) return;
   this.look = key;
   const [x, y, width, height] = look?.box ?? BODY_BOX;
@@ -358,6 +361,25 @@ Puller.prototype.setLook = function (look) {
   setHref(this.body, look?.href ?? BODIES[`${shirtOf(this.c)}-${this.c.skin}`]);
   const vars = Object.entries(look?.vars ?? {}).map(([k, v]) => `${k}:${v}`).join(';');
   this.g.setAttribute('style', vars ? `${this.style};${vars}` : this.style);
+};
+
+/**
+ * A new player takes this puller (a face sliding along in a team room): the old character pulls
+ * on until the face lands (afterMs), then blinks into the new one with a puff of dust. Never empty.
+ */
+Puller.prototype.changeLook = function (look, afterMs) {
+  if (lookKey(look) === this.look) { this.setLook(look); return; } // (cancels a swap under way)
+  clearTimeout(this.lookTimer);
+  const BLINK = 110;
+  const fade = (from, to) => this.body.animate?.([{ opacity: from }, { opacity: to }], { duration: BLINK, fill: 'forwards' });
+  this.lookTimer = setTimeout(() => {
+    fade(1, 0.15);
+    this.lookTimer = setTimeout(() => {
+      this.setLook(look);
+      fade(0.15, 1);
+      if (this.fistX != null) this.scene.dust(this.toScene([520, FOOT_BOTTOM]), 1.2);
+    }, BLINK);
+  }, Math.max(0, afterMs - BLINK));
 };
 
 // art coordinates -> scene coordinates (for dust)
@@ -605,7 +627,7 @@ export function createTug(svg, opts = {}) {
       surgeAmp = team === 'blue' ? -amount : amount; surgeT = -HOLD; kick = 0;
       held = pos; vel *= 0.2; wander = wanderTo = 0;
     },
-    destroy() { stopped = true; clearTimeout(slideTimer); for (const p of pullers) clearTimeout(p.tag.timer); svg.replaceChildren(); },
+    destroy() { stopped = true; clearTimeout(slideTimer); for (const p of pullers) { clearTimeout(p.tag.timer); clearTimeout(p.lookTimer); } svg.replaceChildren(); },
     get position() { return pos; },
     // players: { blue: [front, back], pink: [front, back] }, each { name, avatarUrl } or null
     // opts: { pop, delay } for a new face taking a cap (Sticker.set)
@@ -613,11 +635,10 @@ export function createTug(svg, opts = {}) {
     // rope squeezes away where it was and the new one grows in its place. opts.delay ms later.
     setPlayers(players = {}, opts = {}) {
       const want = (p) => (players[p.c.team] || [])[p.c.gap < 100 ? 0 : 1] || null;
-      // each puller wears its player's look (a chosen puller): with the face, when it lands
-      const dress = () => { for (const p of pullers) p.setLook(want(p)?.look ?? null); };
-      if (!opts.slide) { dress(); for (const p of pullers) p.tag.set(want(p), opts); return; }
+      // each puller wears its player's look (a chosen puller); sliding, it changes as the face lands
+      if (!opts.slide) { for (const p of pullers) { p.setLook(want(p)?.look ?? null); p.tag.set(want(p), opts); } return; }
       const go = () => {
-        dress();
+        for (const p of pullers) p.changeLook(want(p)?.look ?? null, 650);
         const keyOf = (pl) => (pl ? `${pl.name ?? ''}|${pl.avatarUrl ?? ''}|${pl.holo ? 1 : 0}` : null);
         const before = pullers.map((p) => ({ p, key: p.tag.key, player: p.tag.player }));
         const after = new Set(pullers.map((p) => keyOf(want(p))));
