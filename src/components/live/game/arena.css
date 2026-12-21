@@ -1,0 +1,192 @@
+/* COPIED from Quizup frontend/src/pages/live/arena.css (the game's own Live styles) so the
+   Operator's theme preview is exactly the game. Copy it again when that file changes. */
+/* KWIZ Live rounds (pages/Live.jsx). Since the 2026-12-22 redesign the round itself is Showdown
+   (white cards, ink outlines, hard shadows, Lilita One + Nunito, as in a 1v1) and the event's
+   theme (live_themes, set in the Operator; --lv-* variables on .lv-arena) is the backdrop: its
+   ground, picture and effect, and the colour of text set straight on it. Every other Live
+   screen is the stage (stage.css). Animations move transform/opacity only, and stop for
+   prefers-reduced-motion. */
+
+.lv-arena {
+  --lv-ground: #0E1230; --lv-surface: #1B2150; --lv-line: #343C7A; --lv-accent: #FF4D8D;
+  --lv-on-accent: #14142B; --lv-accent2: #2EC4D6; --lv-text: #F3F5FF; --lv-muted: #B9C0EA;
+  position: relative;
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow: hidden;
+  color: var(--lv-text);
+  font-family: 'Nunito', system-ui, sans-serif;
+  background: linear-gradient(180deg, var(--lv-surface) 0%, var(--lv-ground) 55%, #000 160%);
+}
+.lv-bg {
+  position: absolute; inset: 0; background-size: cover; background-position: center;
+}
+/* Keeps text readable over any picture: darker at the top and bottom, calm in the middle */
+.lv-bg::after {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--lv-ground) 70%, transparent) 0%,
+    color-mix(in srgb, var(--lv-ground) 35%, transparent) 40%, color-mix(in srgb, var(--lv-ground) 85%, transparent) 100%);
+}
+.lv-body {
+  position: relative; z-index: 1;
+  display: flex; flex-direction: column; gap: 12px;
+  max-width: 28rem; margin: 0 auto; min-height: 100vh; min-height: 100dvh; box-sizing: border-box;
+  padding: calc(10px + env(safe-area-inset-top, 0px)) 16px max(18px, env(safe-area-inset-bottom));
+}
+.lv-display { font-family: 'Lilita One', 'Nunito', sans-serif; font-weight: 400; line-height: 1; letter-spacing: 0.01em; }
+.lv-muted { color: var(--lv-muted); }
+.lv-accent { color: var(--lv-accent); }
+/* On a card the text is ink, whatever the theme */
+.lv-card {
+  background: #FFFFFF; color: #14142B; border: 3px solid #14142B; border-radius: 22px; box-shadow: 6px 6px 0 #14142B;
+}
+.lv-card .lv-muted { color: rgba(20, 20, 43, 0.65); }
+.lv-card .lv-accent { color: #FF4D8D; }
+.lv-btn {
+  height: 58px; border-radius: 16px; border: 3px solid #14142B; padding: 0 18px;
+  background: #FFE14D; color: #14142B;
+  font-family: 'Lilita One', sans-serif; font-weight: 400; font-size: 24px; letter-spacing: 0.02em;
+  box-shadow: 0 5px 0 #FF4D8D;
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  transition: transform 80ms ease, box-shadow 80ms ease;
+}
+.lv-btn:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 1px 0 #FF4D8D; }
+.lv-btn:disabled { background: #D9D4E8; color: rgba(20, 20, 43, 0.6); box-shadow: 0 5px 0 rgba(20, 20, 43, 0.4); }
+.lv-btn-ghost {
+  height: 48px; border-radius: 14px; padding: 0 16px; border: 3px solid #14142B;
+  background: #FFFFFF; color: #14142B; font-weight: 800; font-size: 15px; box-shadow: 0 4px 0 #14142B;
+}
+.lv-btn-ghost:disabled { opacity: 0.55; }
+.lv-note { color: var(--lv-text); font-weight: 800; font-size: 14px; text-align: center; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5); }
+
+/* Word Rush */
+.lv-clue {
+  display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; padding: 16px 10px;
+}
+.lv-pic {
+  width: min(30vw, 120px); height: min(30vw, 120px); border-radius: 14px; background: #FFF1D0; border: 2px solid #14142B;
+  display: flex; align-items: center; justify-content: center; overflow: hidden;
+}
+.lv-pic img { width: 100%; height: 100%; object-fit: contain; }
+.lv-letters { font-family: 'Lilita One', sans-serif; font-size: 52px; line-height: 1; color: #14142B; }
+.lv-op { font-family: 'Lilita One', sans-serif; font-size: 44px; line-height: 1; color: #FF4D8D; }
+.lv-slots { display: flex; justify-content: center; gap: 6px; flex-wrap: nowrap; }
+.lv-slot {
+  flex: 0 1 40px; min-width: 22px; height: 50px; border-radius: 10px; padding: 0;
+  font-family: 'Lilita One', sans-serif; font-size: 30px; line-height: 1;
+  display: flex; align-items: center; justify-content: center;
+  border: 3px dashed rgba(255, 255, 255, 0.85); background: rgba(20, 20, 43, 0.82); color: #fff;
+}
+.lv-slot[data-filled='true'] { border: 3px solid #14142B; background: #FFFFFF; color: #14142B; box-shadow: 3px 3px 0 #14142B; }
+.lv-slot[data-locked='true'] { border-color: #14142B; background: #FFE14D; color: #14142B; }
+.lv-tiles { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.lv-tile {
+  height: 52px; border-radius: 12px; padding: 0;
+  font-family: 'Lilita One', sans-serif; font-size: 28px; line-height: 1;
+  background: #FFFFFF; color: #14142B; border: 3px solid #14142B; box-shadow: 0 4px 0 #14142B;
+  transition: transform 80ms ease;
+}
+.lv-tile:active:not(:disabled) { transform: translateY(3px); }
+.lv-tile:disabled { background: rgba(20, 20, 43, 0.6); color: transparent; box-shadow: none; border: 3px dashed rgba(255, 255, 255, 0.4); }
+
+/* Answers (classic, odd one out, who am I): white rows with a coloured letter, as in a 1v1 */
+.lv-answer {
+  position: relative; width: 100%; min-height: 58px; border-radius: 18px; padding: 8px 14px; text-align: left;
+  border: 3px solid #14142B; background: #FFFFFF; color: #14142B; box-shadow: 5px 5px 0 #14142B;
+  font-weight: 900; font-size: 18px; line-height: 1.2;
+  display: flex; align-items: center; gap: 12px;
+  transition: transform 120ms ease, box-shadow 120ms ease, opacity 200ms ease;
+}
+.lv-answer > [data-testid='live-answer-text'] { flex: 1; min-width: 0; }
+.lv-chip {
+  width: 34px; height: 34px; flex-shrink: 0; border-radius: 10px; border: 2.5px solid #14142B; color: #FFFFFF;
+  display: flex; align-items: center; justify-content: center; font-family: 'Lilita One', sans-serif; font-size: 20px;
+  text-shadow: 1.5px 1.5px 0 #14142B;
+}
+.lv-locked {
+  display: inline-flex; align-items: center; gap: 4px; background: #14142B; color: #FFE14D; border-radius: 999px;
+  padding: 3px 9px; font-weight: 900; font-size: 12px; flex-shrink: 0;
+}
+.lv-answer[aria-pressed='true'] { background: #FFE14D; transform: translate(5px, 5px); box-shadow: 0 0 0 #14142B; }
+.lv-answer:disabled[aria-pressed='false'] { opacity: 0.6; }
+.lv-answer:active:not(:disabled) { transform: translate(3px, 3px); box-shadow: 2px 2px 0 #14142B; }
+
+/* Effects: a few particles, cheap to draw on mid-range phones */
+.lv-fx { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.lv-fx i { position: absolute; top: -12px; display: block; border-radius: 999px; will-change: transform; }
+.lv-fx-snow i { width: 6px; height: 6px; background: #FFFFFF; opacity: 0.75; animation: lv-fall linear infinite; }
+.lv-fx-confetti i { width: 7px; height: 12px; border-radius: 2px; animation: lv-fall-spin linear infinite; }
+.lv-fx-embers i { top: auto; bottom: -12px; width: 5px; height: 5px; background: var(--lv-accent); opacity: 0.8; animation: lv-rise linear infinite; }
+.lv-fx-fog i {
+  top: auto; width: 140vw; height: 38vh; border-radius: 50%; left: -20vw;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--lv-text) 14%, transparent), transparent);
+  animation: lv-drift ease-in-out infinite alternate;
+}
+@keyframes lv-fall { to { transform: translateY(110vh); } }
+@keyframes lv-fall-spin { to { transform: translateY(110vh) rotate(540deg); } }
+@keyframes lv-rise { from { transform: translateY(0); opacity: 0.9; } to { transform: translateY(-105vh); opacity: 0; } }
+@keyframes lv-drift { from { transform: translateX(-12vw); } to { transform: translateX(12vw); } }
+@media (prefers-reduced-motion: reduce) { .lv-fx { display: none; } }
+
+/* True or False */
+.lv-claim {
+  display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center;
+  padding: 10px 14px; border-radius: 14px; border: 3px dashed #14142B; background: #FFF1D0;
+}
+.lv-tf { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.lv-tf-btn {
+  height: 112px; border-radius: 20px; border: 3px solid #14142B; box-shadow: 5px 5px 0 #14142B;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  font-family: 'Lilita One', sans-serif; font-size: 32px; letter-spacing: 0.02em; line-height: 1;
+  transition: transform 120ms ease, box-shadow 120ms ease, opacity 200ms ease;
+}
+.lv-tf-btn[data-tf='True'] { background: #3DDC84; color: #14142B; }
+.lv-tf-btn[data-tf='False'] { background: #E8453C; color: #FFFFFF; }
+.lv-tf-btn:active:not(:disabled) { transform: translate(3px, 3px); box-shadow: 2px 2px 0 #14142B; }
+.lv-tf-btn[aria-pressed='true'] { transform: translate(5px, 5px); box-shadow: 0 0 0 #14142B; outline: 4px solid #FFE14D; outline-offset: 2px; }
+.lv-tf-btn:disabled[aria-pressed='false'] { opacity: 0.6; filter: saturate(0.6); }
+
+/* Higher or Lower (SliderRound.jsx): the number, − / +, the track, its ends and tolerance */
+.lv-slider { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: 22px;
+  border: 3px solid #14142B; background: #FFFFFF; color: #14142B; box-shadow: 6px 6px 0 #14142B; }
+.lv-slider .lv-muted { color: rgba(20, 20, 43, 0.65); }
+.lv-slider-readout { display: grid; grid-template-columns: 52px minmax(0, 1fr) 52px; align-items: center; gap: 8px; }
+/* The number shrinks with its length (--len, characters) to stay between the buttons: about
+   192 px of room on a 384 px phone, ~0.6 em a Lilita One digit; 60 px up to 4 characters */
+.lv-slider-readout output { text-align: center; white-space: nowrap; color: #14142B; font-variant-numeric: tabular-nums;
+  font-size: clamp(20px, calc((100vw - 192px) * 1.6 / var(--len, 6)), 60px); }
+.lv-slider[data-locked='true'] .lv-slider-readout output { color: #FF4D8D; }
+.lv-slider-nudge { width: 52px; height: 52px; border-radius: 14px; border: 3px solid #14142B;
+  background: #FFE14D; color: #14142B; font-family: 'Lilita One', sans-serif; font-size: 34px; line-height: 1;
+  box-shadow: 0 4px 0 #14142B; transition: transform 80ms ease; }
+.lv-slider-nudge:active:not(:disabled) { transform: translateY(3px); }
+.lv-slider-nudge:disabled { opacity: 0.4; }
+.lv-slider input[type='range'] { -webkit-appearance: none; appearance: none; width: 100%; height: 44px; background: transparent; touch-action: none; }
+.lv-slider input[type='range']::-webkit-slider-runnable-track { height: 14px; border-radius: 999px; border: 2px solid #14142B;
+  background: linear-gradient(90deg, #2EC4D6, #FF4D8D); }
+.lv-slider input[type='range']::-moz-range-track { height: 14px; border-radius: 999px; border: 2px solid #14142B;
+  background: linear-gradient(90deg, #2EC4D6, #FF4D8D); }
+.lv-slider input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; width: 34px; height: 34px; margin-top: -12px;
+  border-radius: 999px; background: #FFFFFF; border: 4px solid #14142B; box-shadow: 0 3px 0 #14142B; }
+.lv-slider input[type='range']::-moz-range-thumb { width: 26px; height: 26px; border-radius: 999px;
+  background: #FFFFFF; border: 4px solid #14142B; }
+.lv-slider input[type='range']:disabled { opacity: 0.6; }
+.lv-slider-ends { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; }
+
+/* Who am I (WhoRound.jsx): numbered clues, the ones to come greyed with a countdown */
+.lv-clues { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.lv-clue-row { display: grid; grid-template-columns: 28px 1fr; gap: 10px; align-items: start; font-weight: 800; font-size: 16px; line-height: 1.35; }
+.lv-clue-n { width: 28px; height: 28px; border-radius: 999px; display: grid; place-items: center; border: 2px solid #14142B;
+  background: #2EC4D6; color: #14142B; font-family: 'Lilita One', sans-serif; font-size: 16px; line-height: 1; }
+.lv-clue-wait { color: rgba(20, 20, 43, 0.55); font-weight: 700; font-style: italic; }
+.lv-clue-wait .lv-clue-n { background: transparent; border: 2px dashed rgba(20, 20, 43, 0.45); color: rgba(20, 20, 43, 0.55); }
+
+/* Map tap (MapTapRound.jsx): the map, its hint and the pin */
+.lv-map { position: relative; height: min(44vh, 360px); border-radius: 20px; overflow: hidden; border: 3px solid #14142B; background: #9BE1EA; box-shadow: 6px 6px 0 #14142B; }
+.lv-map[data-locked='true'] { outline: 4px solid #FFE14D; outline-offset: 2px; }
+.lv-map-hint { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); white-space: nowrap; pointer-events: none;
+  padding: 6px 12px; border-radius: 999px; background: #14142B; color: #FFFFFF; font-size: 12px; font-weight: 800; }
+.lv-pin { width: 30px; height: 38px; pointer-events: none; }
+.lv-pin > span { position: absolute; left: 3px; top: 0; width: 24px; height: 24px; background: #FF4D8D; border: 3px solid #14142B;
+  border-radius: 50% 50% 50% 0; transform: translateY(2px) rotate(-45deg); box-shadow: 2px 3px 0 rgba(0,0,0,0.35); }
+.lv-pin > span::after { content: ''; position: absolute; inset: 6px; border-radius: 999px; background: #14142B; }

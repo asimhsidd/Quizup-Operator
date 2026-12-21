@@ -1,0 +1,6 @@
+/* The game's two fonts (Quizup frontend/src/fonts.css), latin only, for the round preview. */
+@font-face { font-family: 'Lilita One'; font-weight: 400; font-display: swap; src: url('./fonts/lilita-one-latin.woff2') format('woff2'); }
+@font-face { font-family: 'Nunito'; font-weight: 600 900; font-display: swap; src: url('./fonts/nunito-var-latin.woff2') format('woff2'); }
+/* A phone in the Operator: the game's full-screen rules sized to the 384×832 frame */
+.op-phone .lv-arena, .op-phone .lv-body { min-height: 832px; }
+.op-phone .lv-body { padding-top: 10px; }

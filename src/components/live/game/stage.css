@@ -1,0 +1,199 @@
+/* COPIED from Quizup frontend/src/pages/live/stage.css (the game's own Live styles) so the
+   Operator's theme preview is exactly the game. Copy it again when that file changes. */
+/* KWIZ Live in the Showdown look (2026-12-22 redesign, canvas "KWIZ Live: Home card and lobby
+   redesign"): one dark stage for Home's card, the lobby, Get ready, the round result and the
+   ending, the same for every event. The event's theme is only the backdrop of the rounds
+   (Arena.jsx). Ink outlines, hard offset shadows, Lilita One + Nunito. Animations move
+   transform/opacity only, and stop for prefers-reduced-motion. */
+
+.lvs, .lv-arena {
+  --ink: #14142B; --cream: #FFF1D0; --pink: #FF4D8D; --teal: #2EC4D6; --yellow: #FFE14D;
+  --green: #3DDC84; --red: #E8453C; --purple: #8B5CF6; --orange: #F5A524; --seat: #2A2457;
+}
+.lvs {
+  font-family: 'Nunito', system-ui, sans-serif; color: #fff;
+}
+.lvs-display { font-family: 'Lilita One', 'Nunito', sans-serif; font-weight: 400; letter-spacing: 0.01em; line-height: 1; }
+
+/* The stage: a full screen on ink with slow rays (60 s a turn) */
+.lvs-stage {
+  position: relative; min-height: 100vh; min-height: 100dvh; overflow: hidden; background: var(--ink);
+}
+.lvs-rays {
+  position: absolute; left: 50%; top: 36%; width: 1100px; height: 1100px; margin: -550px 0 0 -550px; border-radius: 999px;
+  background: repeating-conic-gradient(from 0deg, rgba(255, 225, 77, 0.09) 0deg 10deg, transparent 10deg 20deg);
+  animation: lvs-spin 60s linear infinite; pointer-events: none;
+}
+.lvs-body {
+  position: relative; z-index: 1; display: flex; flex-direction: column; gap: 14px;
+  max-width: 28rem; margin: 0 auto; min-height: 100vh; min-height: 100dvh; box-sizing: border-box;
+  padding: calc(12px + env(safe-area-inset-top, 0px)) 16px max(18px, env(safe-area-inset-bottom));
+}
+
+/* Boxes: white or a colour, ink outline, a hard shadow in a colour */
+.lvs-box { background: #fff; color: var(--ink); border: 3px solid var(--ink); border-radius: 22px; }
+.lvs-sh-pink { box-shadow: 5px 5px 0 var(--pink); }
+.lvs-sh-teal { box-shadow: 5px 5px 0 var(--teal); }
+.lvs-sh-yellow { box-shadow: 6px 6px 0 var(--yellow); }
+.lvs-sh-purple { box-shadow: 5px 5px 0 var(--purple); }
+.lvs-sh-ink { box-shadow: 5px 5px 0 var(--ink); }
+.lvs-btn {
+  height: 56px; border: 3px solid var(--ink); border-radius: 16px; background: var(--yellow); color: var(--ink);
+  font-family: 'Lilita One', sans-serif; font-size: 20px; letter-spacing: 0.02em; box-shadow: 0 5px 0 var(--pink);
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 14px;
+  transition: transform 80ms ease, box-shadow 80ms ease;
+}
+.lvs-btn:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 1px 0 var(--pink); }
+.lvs-btn:disabled { opacity: 0.5; filter: grayscale(1); }
+.lvs-btn-white { background: #fff; box-shadow: 0 5px 0 var(--teal); }
+.lvs-btn-white:active:not(:disabled) { box-shadow: 0 1px 0 var(--teal); }
+.lvs-icon-btn {
+  width: 44px; height: 44px; flex-shrink: 0; border: 3px solid var(--ink); border-radius: 14px; background: #fff; color: var(--ink);
+  box-shadow: 3px 3px 0 var(--pink); display: flex; align-items: center; justify-content: center;
+}
+.lvs-pill {
+  display: inline-flex; align-items: center; gap: 4px; background: #fff; color: var(--ink); border: 3px solid var(--ink);
+  border-radius: 999px; padding: 3px 10px; font-family: 'Lilita One', sans-serif; font-size: 16px; white-space: nowrap;
+}
+.lvs-chip { border: 2px solid var(--ink); border-radius: 999px; padding: 2px 10px; font-weight: 900; font-size: 13px; white-space: nowrap; }
+
+/* A face: a player's picture, or their initial on a colour */
+.lvs-face { display: block; border-radius: 999px; border: 2px solid var(--ink); object-fit: cover; box-sizing: border-box; flex-shrink: 0; }
+.lvs-face-initial { display: flex; align-items: center; justify-content: center; color: var(--ink); font-weight: 900; }
+
+/* Hearts: lives held, and slots that could still be filled */
+.lvs-hearts { display: grid; gap: 2px; }
+
+/* ── Home's card ──────────────────────────────────────────────────────────── */
+.lvs-home {
+  position: relative; overflow: hidden; background: var(--ink); border: 3px solid var(--ink); border-radius: 24px;
+  box-shadow: 6px 6px 0 var(--pink); padding: 16px 16px 18px; display: flex; flex-direction: column; gap: 14px;
+}
+.lvs-home .lvs-rays { top: 40%; width: 640px; height: 640px; margin: -320px 0 0 -320px; background: repeating-conic-gradient(from 0deg, rgba(255, 225, 77, 0.14) 0deg 10deg, transparent 10deg 20deg); }
+.lvs-onair {
+  display: inline-flex; align-items: center; gap: 8px; background: var(--red); border: 2px solid #fff; border-radius: 999px;
+  padding: 3px 12px 3px 10px; font-weight: 900; font-size: 13px; letter-spacing: 0.06em; white-space: nowrap;
+}
+.lvs-dot { position: relative; width: 10px; height: 10px; flex-shrink: 0; }
+.lvs-dot::before, .lvs-dot::after { content: ''; position: absolute; inset: 0; border-radius: 999px; background: #fff; }
+.lvs-dot::before { animation: lvs-ping 1.4s ease-out infinite; }
+.lvs-title { margin: 0; font-family: 'Lilita One', sans-serif; font-weight: 400; font-size: 46px; line-height: 0.9; color: var(--yellow); text-shadow: 3px 3px 0 var(--pink); }
+.lvs-sticker {
+  background: var(--pink); color: #fff; border: 3px solid var(--ink); border-radius: 14px; padding: 6px 10px; text-align: center;
+  box-shadow: 3px 3px 0 var(--yellow); transform: rotate(-6deg); animation: lvs-wob 2.4s ease-in-out infinite;
+}
+.lvs-tile {
+  min-width: 34px; height: 46px; display: flex; align-items: center; justify-content: center; background: #fff; color: var(--ink);
+  border: 2px solid var(--ink); border-radius: 10px; font-family: 'Lilita One', sans-serif; font-size: 32px; box-shadow: 0 3px 0 var(--yellow);
+}
+.lvs-tile-sep { min-width: 10px; text-align: center; font-family: 'Lilita One', sans-serif; font-size: 30px; }
+.lvs-stack { display: flex; padding-left: 10px; flex-shrink: 0; }
+.lvs-stack > * { margin-left: -10px; box-shadow: 0 0 0 2px #fff; }
+
+/* ── The lobby ────────────────────────────────────────────────────────────── */
+.lvs-marquee {
+  position: relative; border-radius: 24px; background: var(--pink); border: 3px solid var(--ink); box-shadow: 6px 6px 0 var(--yellow);
+  padding: 16px 16px 14px; display: flex; flex-direction: column; align-items: center; gap: 2px;
+}
+.lvs-bulbs { position: absolute; inset: 6px; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none; }
+.lvs-bulbs > span { display: flex; justify-content: space-between; }
+.lvs-bulbs i { width: 9px; height: 9px; border-radius: 999px; background: var(--yellow); border: 1px solid var(--ink); animation: lvs-chase 1s steps(1) infinite; }
+.lvs-bulbs > span:first-child i:nth-child(even), .lvs-bulbs > span:last-child i:nth-child(odd) { animation-delay: 0.5s; }
+.lvs-clock { font-family: 'Lilita One', sans-serif; font-size: 80px; line-height: 1; color: #fff; text-shadow: 4px 4px 0 var(--ink); white-space: nowrap; }
+.lvs-wob { animation: lvs-wob2 2.4s ease-in-out infinite; }
+.lvs-seats-card { position: relative; flex: 1; min-height: 0; background: var(--seat); border: 3px solid var(--ink); border-radius: 24px; box-shadow: 6px 6px 0 var(--pink); padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.lvs-seats { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.lvs-seat { position: relative; }
+.lvs-seat > span:first-child {
+  position: relative; display: block; aspect-ratio: 5 / 6; border-radius: 999px 999px 10px 10px; overflow: hidden;
+  background: #3A3470; border: 2px solid rgba(255, 255, 255, 0.18); box-sizing: border-box;
+}
+.lvs-seat[data-on='true'] > span:first-child { border-color: var(--ink); }
+.lvs-seat[data-me='true'] > span:first-child { border-color: var(--yellow); }
+.lvs-seat img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.lvs-seat-you { position: absolute; left: 0; right: 0; bottom: 0; background: var(--yellow); color: var(--ink); font-weight: 900; font-size: 9px; text-align: center; line-height: 13px; }
+.lvs-bubble {
+  position: absolute; bottom: calc(100% + 8px); z-index: 5; background: #fff; color: var(--ink); border: 2px solid var(--ink); border-radius: 10px;
+  box-shadow: 3px 3px 0 var(--ink); padding: 3px 8px; white-space: nowrap; display: flex; flex-direction: column; line-height: 1.15;
+  animation: lvs-pop 0.35s cubic-bezier(0.3, 1.5, 0.5, 1) both;
+}
+.lvs-bubble::after { content: ''; position: absolute; top: 100%; border-left: 7px solid transparent; border-right: 7px solid transparent; border-top: 8px solid var(--ink); }
+.lvs-bubble[data-side='left'] { left: -2px; } .lvs-bubble[data-side='left']::after { left: 12px; }
+.lvs-bubble[data-side='right'] { right: -2px; } .lvs-bubble[data-side='right']::after { right: 12px; }
+.lvs-bubble[data-side='mid'] { left: 50%; transform: translateX(-50%); align-items: center; animation-name: lvs-pop-mid; }
+.lvs-bubble[data-side='mid']::after { left: calc(50% - 7px); }
+/* The first row's bubble hangs below its seat, clear of the count above */
+.lvs-bubble[data-below='true'] { bottom: auto; top: calc(100% + 8px); }
+.lvs-bubble[data-below='true']::after { top: auto; bottom: 100%; border-top: 0; border-bottom: 8px solid var(--ink); }
+.lvs-life-btn {
+  flex: 1; min-width: 0; height: 60px; border: 3px solid var(--ink); border-radius: 16px; color: var(--ink);
+  display: flex; align-items: center; justify-content: center; gap: 10px; padding: 0 10px; text-align: left;
+  transition: transform 80ms ease, box-shadow 80ms ease;
+}
+.lvs-life-btn:disabled { opacity: 0.5; filter: grayscale(1); }
+.lvs-life-btn:active:not(:disabled) { transform: translateY(4px); }
+
+/* ── In a round: the 1v1-style head (panels, the timer disc, dots, bar, header) ── */
+.lvs-hud { position: relative; display: flex; align-items: center; height: 88px; }
+.lvs-panel {
+  flex: 1; min-width: 0; height: 72px; border: 3px solid var(--ink); border-radius: 18px; box-shadow: 5px 5px 0 var(--ink);
+  transform: skewX(-5deg); display: flex; align-items: center; gap: 8px; color: var(--ink);
+}
+.lvs-panel > * { transform: skewX(5deg); }
+.lvs-disc { position: relative; z-index: 2; width: 88px; height: 88px; margin: 0 -18px; flex-shrink: 0; }
+.lvs-disc > span { position: absolute; border-radius: 999px; border: 3px solid var(--ink); }
+.lvs-dots { display: flex; justify-content: center; gap: 8px; }
+.lvs-dots i { width: 14px; height: 14px; border-radius: 999px; border: 2.5px solid var(--ink); background: #fff; }
+.lvs-dots i[data-s='done'] { background: var(--yellow); }
+.lvs-dots i[data-s='now'] { background: var(--pink); box-shadow: 0 0 0 3px var(--yellow); }
+.lvs-track { height: 16px; background: #fff; border: 3px solid var(--ink); border-radius: 999px; overflow: hidden; }
+.lvs-track > span { display: block; height: 100%; background: var(--ink); transition: width 250ms linear; }
+.lvs-note { transform: rotate(-3deg); background: var(--orange); color: var(--ink); border: 3px solid var(--ink); border-radius: 14px; box-shadow: 3px 3px 0 var(--ink); padding: 3px 14px; font-family: 'Lilita One', sans-serif; font-size: 17px; white-space: nowrap; }
+.lvs-note-out { background: var(--red); color: #fff; }
+
+/* ── Get ready ────────────────────────────────────────────────────────────── */
+.lvs-headline { font-family: 'Lilita One', sans-serif; line-height: 1; color: var(--yellow); text-shadow: 4px 4px 0 var(--pink), 7px 7px 0 var(--ink); white-space: nowrap; }
+.lvs-marq { display: flex; gap: 8px; width: max-content; animation: lvs-marq 18s linear infinite; }
+
+/* ── The round result ─────────────────────────────────────────────────────── */
+.lvs-crowd { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; }
+.lvs-crowd > span { position: relative; aspect-ratio: 1; }
+.lvs-crowd .lvs-face { width: 100%; height: 100%; transition: filter 0.3s, opacity 0.3s; }
+.lvs-crowd [data-gone='true'] .lvs-face { filter: grayscale(1); opacity: 0.45; }
+.lvs-crowd [data-me='true'] .lvs-face { border-color: var(--yellow); }
+.lvs-x { position: absolute; inset: 0; width: 100%; height: 100%; }
+.lvs-saved { position: absolute; right: -4px; top: -4px; }
+.lvs-you-tag { position: absolute; left: 50%; bottom: -6px; transform: translateX(-50%); background: var(--yellow); color: var(--ink); border: 1.5px solid var(--ink); border-radius: 999px; padding: 0 4px; font-weight: 900; font-size: 8px; line-height: 11px; }
+.lvs-flash { position: fixed; inset: 0; z-index: 3; background: var(--red); pointer-events: none; opacity: 0; animation: lvs-flash 0.5s ease-out both; }
+
+/* ── Motion ───────────────────────────────────────────────────────────────── */
+.lvs-slam { animation: lvs-slam 0.5s cubic-bezier(0.3, 1.4, 0.5, 1) both; }
+.lvs-pop { animation: lvs-pop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
+.lvs-up { animation: lvs-up 0.4s ease-out both; }
+.lvs-shake { animation: lvs-shake 0.35s 2; }
+.lvs-drop { animation: lvs-drop 0.6s ease-in both; }
+.lvs-pulse { animation: lvs-pulse 1s ease-in-out infinite; }
+.lvs-beat { animation: lvs-beat 0.45s cubic-bezier(0.3, 1.6, 0.5, 1) both; transform-box: fill-box; transform-origin: center; }
+@keyframes lvs-spin { to { transform: rotate(360deg); } }
+@keyframes lvs-ping { from { transform: scale(1); opacity: 1; } to { transform: scale(2.4); opacity: 0; } }
+@keyframes lvs-wob { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(-2deg) scale(1.05); } }
+@keyframes lvs-wob2 { 0%, 100% { transform: rotate(-2deg); } 50% { transform: rotate(-0.5deg) scale(1.03); } }
+@keyframes lvs-chase { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+@keyframes lvs-pop { 0% { transform: scale(0.3); opacity: 0; } 60% { transform: scale(1.12); opacity: 1; } 100% { transform: scale(1); } }
+@keyframes lvs-pop-mid { 0% { transform: translateX(-50%) scale(0.3); opacity: 0; } 60% { transform: translateX(-50%) scale(1.08); opacity: 1; } 100% { transform: translateX(-50%); } }
+@keyframes lvs-slam { 0% { transform: scale(2.4) rotate(-8deg); opacity: 0; } 55% { transform: scale(0.92) rotate(-3deg); opacity: 1; } 100% { transform: scale(1) rotate(-3deg); } }
+@keyframes lvs-up { from { transform: translateY(18px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes lvs-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+@keyframes lvs-drop { to { transform: translateY(26px) rotate(18deg); opacity: 0; } }
+@keyframes lvs-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+@keyframes lvs-beat { 0% { transform: scale(0.2); } 60% { transform: scale(1.35); } 100% { transform: scale(1); } }
+@keyframes lvs-marq { to { transform: translateX(-50%); } }
+@keyframes lvs-flash { from { opacity: 0.4; } to { opacity: 0; } }
+@keyframes lvs-rise { from { transform: translateY(24px) scale(0.6); } to { transform: none; } }
+.lvs-rise { animation: lvs-rise 0.5s cubic-bezier(0.3, 1.5, 0.5, 1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .lvs-rays, .lvs-dot::before, .lvs-sticker, .lvs-bulbs i, .lvs-wob, .lvs-bubble, .lvs-slam, .lvs-pop, .lvs-up, .lvs-shake,
+  .lvs-drop, .lvs-pulse, .lvs-beat, .lvs-marq, .lvs-flash, .lvs-rise { animation: none; }
+  .lvs-slam { transform: rotate(-3deg); }
+  .lvs-flash { display: none; }
+}
