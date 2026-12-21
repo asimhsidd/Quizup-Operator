@@ -254,9 +254,10 @@ function makeShoe(parent, far) {
  * band in the team colour, or the player's initial on a colour. It floats above the
  * puller's cap and rides the body's sway; the character itself is untouched.
  * Sizes are in art px (x SCALE = scene px): R 110 is a ~45 px sticker in the 800 px scene. */
-// changeLook: the change starts `at` of the way through a face's slide; in place it takes `quick`
-// ms; a flip opens again in `open` s. A walk (two teammates trading places) takes `walk` ms.
-const CHANGE = { at: 0.6, quick: 220, open: 0.2, walk: 700, hop: 34 };
+// A team room's moves (setPlayers), in ms: a teammate changing places walks (walk); one leaving the
+// rope hops out backwards and fades (out); a new one drops in from above (from `in` to walk), so
+// it lands as a walker arrives. Heights in art px.
+const MOVE = { walk: 700, out: 300, in: 340, hop: 34, outHop: 70, outBack: 45, drop: 190, land: 0.3 };
 const ease = (u) => (u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2); // a sliding face's ease
 const TAG = { head: [318, 91], R: 110, lift: 26, ink: 16, band: 12 };
 const FOIL = ['#FF4D8D', '#FFE14D', '#3DDC84', '#2EC4D6', '#8B5CF6', '#FF4D8D'];
@@ -344,14 +345,13 @@ function Puller(layer, c, scene) {
   this.seat = el('path', { fill: 'none', stroke: INK, 'stroke-width': OUTLINE_W, 'stroke-linecap': 'round' }, this.g);
   this.pocket = el('path', { fill: 'none', stroke: jeans(false).stitch, 'stroke-width': 2.6, 'stroke-dasharray': '6 5', 'stroke-linecap': 'round' }, this.g);
   this.body = art('body');
-  // a character change (changeLook): the new one fades in over the old (next), or the puller
-  // turns like a card (flip, -1..1: closing, then opening); shift/hop: walking past a teammate
-  this.next = art('next');
-  this.next.setAttribute('display', 'none');
-  this.swap = null;
-  this.flip = null;
+  // a team room's moves (setPlayers): this puller's spot on the rope (gap) and, while it moves,
+  // how far along (shift, scene px), how high (hop, art px), how visible, and a landing's squash
+  this.gap = c.gap;
   this.shift = 0;
   this.hop = 0;
+  this.alpha = 1;
+  this.land = null;
   this.tag = new Sticker(this.g, shirtOf(c), this.dir);
   this.look = undefined;
   this.setLook(null);
@@ -368,41 +368,12 @@ const placeImage = (img, look, c) => {
   setHref(img, look?.href ?? BODIES[`${shirtOf(c)}-${c.skin}`]);
 };
 Puller.prototype.setLook = function (look) {
-  if (this.swap) { this.swap = null; this.next.setAttribute('display', 'none'); }
   const key = lookKey(look);
   if (key === this.look) return;
   this.look = key;
   placeImage(this.body, look, this.c);
   const vars = Object.entries(look?.vars ?? {}).map(([k, v]) => `${k}:${v}`).join(';');
   this.g.setAttribute('style', vars ? `${this.style};${vars}` : this.style);
-};
-
-/**
- * A new player takes this puller while their face slides in (a team room), on the face's own clock
- * (ms, stepped in the same frame as its flight), finishing as it lands:
- *   'fade': from CHANGE.at of the way the new character fades in over the old one;
- *   'flip': from CHANGE.at the puller turns edge-on like a card, and turns back as the new one.
- * slide false (a face popping up or squeezing away in place): the same, quicker.
- */
-Puller.prototype.changeLook = function (look, ms, slide = false, kind = 'fade') {
-  if (lookKey(look) === this.look) { this.setLook(look); return; }
-  this.swap = { look, t: 0, ms: slide ? ms : CHANGE.quick, at: slide ? CHANGE.at : 0, kind };
-  if (kind === 'fade') {
-    placeImage(this.next, look, this.c);
-    this.next.setAttribute('opacity', 0);
-    this.next.removeAttribute('display');
-  }
-  this.stepSwap(0);
-};
-Puller.prototype.stepSwap = function (dt) {
-  const sw = this.swap;
-  sw.t += dt * 1000;
-  const u = Math.min(1, sw.t / sw.ms), k = clamp((u - sw.at) / (1 - sw.at), 0, 1);
-  if (sw.kind === 'fade') this.next.setAttribute('opacity', f(k * k * (3 - 2 * k)));
-  else this.flip = -k; // closing
-  if (u < 1) return;
-  this.setLook(sw.look);
-  if (sw.kind === 'flip') this.flip = 0; // opening (pose)
 };
 
 // art coordinates -> scene coordinates (for dust)
@@ -426,17 +397,19 @@ Puller.prototype.pose = function (fistX, dt, team) {
   }
   this.fistY = ROPE_Y + this.drop * SCALE;
   this.shadow.setAttribute('cy', f(FOOT_BOTTOM - 2 - this.drop));
-  let turn = ''; // a flip: edge-on about the middle of the body
-  if (this.flip != null) {
-    let sx;
-    if (this.flip <= 0) sx = 1 - (-this.flip) ** 2; // closing (stepSwap)
-    else sx = Math.sin(Math.min(1, this.flip / CHANGE.open) * Math.PI / 2) * (1 + 0.08 * Math.sin(Math.min(1, this.flip / CHANGE.open) * Math.PI)); // opening, a touch past
-    if (this.flip >= 0) { this.flip += dt; if (this.flip >= CHANGE.open) this.flip = null; }
-    turn = ` translate(430 0) scale(${f(Math.max(0.02, sx))} 1) translate(-430 0)`;
+  let squash = ''; // a landing: a squash, a stretch, settling (about the feet)
+  if (this.land != null) {
+    this.land += dt;
+    const k = this.land / MOVE.land;
+    if (k >= 1) this.land = null;
+    else {
+      const sy = 1 - 0.14 * Math.exp(-4 * k) * Math.cos(Math.PI * 2.2 * k);
+      squash = ` translate(520 ${FOOT_BOTTOM}) scale(${f(1 + (1 - sy) * 0.6)} ${f(sy)}) translate(-520 ${-FOOT_BOTTOM})`;
+    }
   }
-  this.g.setAttribute('transform', `translate(${f(fistX)} ${f(this.fistY - this.hop * SCALE)}) scale(${f(this.dir * SCALE)} ${SCALE}) translate(${-FIST[0]} ${-FIST[1]})${turn}`);
+  if (this.shownAlpha !== this.alpha) { this.shownAlpha = this.alpha; this.g.setAttribute('opacity', f(this.alpha)); }
+  this.g.setAttribute('transform', `translate(${f(fistX)} ${f(this.fistY - this.hop * SCALE)}) scale(${f(this.dir * SCALE)} ${SCALE}) translate(${-FIST[0]} ${-FIST[1]})${squash}`);
   this.body.setAttribute('transform', `rotate(${f(theta * DEG)} ${FIST[0]} ${FIST[1]})`);
-  if (this.swap) this.next.setAttribute('transform', `rotate(${f(theta * DEG)} ${FIST[0]} ${FIST[1]})`);
   const head = rotAbout(TAG.head, FIST, theta); // above the cap, staying upright
   this.tag.g.setAttribute('transform', `translate(${f(head[0])} ${f(head[1] - TAG.R - TAG.lift)})`);
   this.tagAt = this.toScene([head[0], head[1] - TAG.R - TAG.lift]); // for a face sliding between pullers
@@ -594,52 +567,51 @@ export function createTug(svg, opts = {}) {
   };
 
   const pullers = cast.map((c) => new Puller(bodies, c.gap > 100 && opts.backGap ? { ...c, gap: opts.backGap } : c, scene));
-  const backOf = Object.fromEntries(['blue', 'pink'].map((t) => [t, pullers.filter((p) => p.c.team === t).reduce((a, b) => (b.c.gap > a.c.gap ? b : a))]));
+  // each side's spots on the rope, front first; the front puller is drawn over the back one
+  const SPOTS = Object.fromEntries(['blue', 'pink'].map((t) => [t, pullers.filter((p) => p.c.team === t).map((p) => p.gap).sort((a, b) => a - b)]));
+  const spotOf = (p) => SPOTS[p.c.team].indexOf(p.gap);
+  for (const p of [...pullers].sort((a, b) => b.gap - a.gap)) p.g.parentNode.appendChild(p.g);
   // Faces moving between pullers fly here, over everyone (setPlayers with slide)
-  const flyLayer = el('g', {}, svg);
-  // two teammates trading places walk past each other, faces on (setPlayers)
-  let walks = [];
-  function stepWalks(dt, finish = false) {
-    walks = walks.filter((w) => {
-      w.t = finish ? CHANGE.walk : w.t + dt * 1000;
-      const u = Math.min(1, w.t / CHANGE.walk), e = ease(u), d = w.back.c.gap - w.front.c.gap;
-      w.front.shift = d * e; // back he goes, behind
-      w.back.shift = -d * e; // up she comes, in front, with a little hop
-      w.back.hop = Math.sin(Math.PI * u) * CHANGE.hop;
-      if (u < 1) return true;
-      // in each other's places: hand over the players and put the pullers back where they belong
-      for (const [p, pl] of [[w.front, w.toFront], [w.back, w.toBack]]) { p.setLook(pl?.look ?? null); p.tag.set(pl); p.shift = 0; p.hop = 0; }
-      [w.front.phase, w.back.phase] = [w.back.phase, w.front.phase];
-      w.mark ? w.parent.insertBefore(w.back.g, w.mark) : w.parent.appendChild(w.back.g);
+  // a team room's moves (setPlayers): { p, walk: [from, to] } or { p, swap: { to, player } }
+  let moves = [];
+  function stepMoves(dt, finish = false) {
+    moves = moves.filter((m) => {
+      const { p } = m;
+      m.t = finish ? MOVE.walk : m.t + dt * 1000;
+      const u = Math.min(1, m.t / MOVE.walk);
+      if (m.walk) { // along the rope; coming up, with a little hop
+        const [from, to] = m.walk;
+        p.shift = (to - from) * ease(u);
+        p.hop = to < from ? Math.sin(Math.PI * u) * MOVE.hop : 0;
+        if (u < 1) return true;
+        p.gap = to; p.shift = 0; p.hop = 0;
+        return false;
+      }
+      if (m.t < MOVE.in) { // letting go: up and back, fading
+        const k = Math.min(1, m.t / MOVE.out), o = 1 - (1 - k) ** 2;
+        p.hop = MOVE.outHop * o; p.shift = MOVE.outBack * o; p.alpha = 1 - k;
+        return true;
+      }
+      if (!m.placed) { // out of sight: the new player takes it, up above their spot
+        m.placed = true;
+        p.gap = m.swap.to; p.shift = 0;
+        p.setLook(m.swap.player?.look ?? null);
+        p.tag.set(m.swap.player);
+        if (spotOf(p) === 0) p.g.parentNode.appendChild(p.g);
+      }
+      const k = Math.min(1, (m.t - MOVE.in) / (MOVE.walk - MOVE.in)); // falling in
+      p.hop = MOVE.drop * (1 - k * k); p.alpha = Math.min(1, k / 0.35);
+      if (k < 1) return true;
+      p.hop = 0; p.alpha = 1; p.land = 0;
+      scene.dust(p.toScene([520, FOOT_BOTTOM]), 1.6);
       return false;
     });
   }
-  let changeKind = opts.change ?? 'walk';
 
-  let flights = [], slideTimer = null;
+  let slideTimer = null;
   // fl: a sticker flying from one spot to another (arc: how high it hops), or squeezing away in
   // place (scale [1, 0])
-  function fly(team, player, from, to, ms, done, { arc = 34, scale = null } = {}) {
-    const dir = TEAMS[team].dir;
-    const wrap = el('g', {}, flyLayer);
-    const st = new Sticker(wrap, shirtOf(cast.find((c) => c.team === team)), dir);
-    st.set(player);
-    flights.push({ wrap, dir, from, to, t: 0, ms, done, arc, scale });
-  }
-  function stepFlights(dt) {
-    flights = flights.filter((fl) => {
-      fl.t += dt * 1000;
-      const u = Math.min(1, fl.t / fl.ms), e = ease(u);
-      const [ax, ay] = fl.from(), [bx, by] = fl.to();
-      const x = ax + (bx - ax) * e, y = ay + (by - ay) * e - Math.sin(Math.PI * e) * fl.arc;
-      const k = fl.scale ? fl.scale[0] + (fl.scale[1] - fl.scale[0]) * (u * u) : 1;
-      fl.wrap.setAttribute('transform', `translate(${f(x)} ${f(y)}) scale(${f(fl.dir * SCALE * k)} ${f(SCALE * k)})`);
-      if (u < 1) return true;
-      fl.wrap.remove();
-      fl.done?.();
-      return false;
-    });
-  }
+
 
   const effort = { blue: { lean: 0, stride: 26, rate: 1, lift: 34 }, pink: { lean: 0, stride: 26, rate: 1, lift: 34 } };
   const LIMIT = 1.1; // finish() pulls a little past the mark
@@ -684,57 +656,36 @@ export function createTug(svg, opts = {}) {
     // opts: { pop, delay } for a new face taking a cap (Sticker.set)
     // opts.slide: a face that changes puller slides along to its new one; a face leaving the
     // rope squeezes away where it was and the new one grows in its place. opts.delay ms later.
-    setChange(kind) { changeKind = kind; }, // 'walk' | 'fade' | 'flip' (docs/pullers-plan.md)
     setPlayers(players = {}, opts = {}) {
-      const want = (p) => (players[p.c.team] || [])[p.c.gap < 100 ? 0 : 1] || null;
-      stepWalks(0, true); // a walk under way ends where it was going
-      // each puller wears its player's look (a chosen puller); sliding, it changes as the face lands
+      const want = (p, spot = spotOf(p)) => (players[p.c.team] || [])[spot] || null;
+      stepMoves(0, true); // moves under way end where they were going
       if (!opts.slide) { for (const p of pullers) { p.setLook(want(p)?.look ?? null); p.tag.set(want(p), opts); } return; }
+      // a team room after a round: each character stays with its player. A player changing places
+      // walks there; one leaving the rope hops out, and a new one drops into the spot it frees
       const go = () => {
         const keyOf = (pl) => (pl ? `${pl.name ?? ''}|${pl.avatarUrl ?? ''}|${pl.holo ? 1 : 0}` : null);
-        const before = pullers.map((p) => ({ p, key: p.tag.key, player: p.tag.player }));
-        const after = new Set(pullers.map((p) => keyOf(want(p))));
-        const SQUEEZE = 200, SLIDE = 650;
-        // two teammates trading places walk past each other with their faces on (changeKind 'walk')
-        const walking = new Set();
-        for (const t of changeKind === 'walk' ? ['blue', 'pink'] : []) {
-          const [front, back] = ['front', 'back'].map((w) => pullers.find((p) => p.c.team === t && (p.c.gap < 100) === (w === 'front')));
-          if (!front?.tag.key || !back?.tag.key || front.tag.key === back.tag.key) continue;
-          if (keyOf(want(front)) !== back.tag.key || keyOf(want(back)) !== front.tag.key) continue;
-          const parent = back.g.parentNode, mark = back.g.nextSibling;
-          parent.appendChild(back.g); // the one coming up passes in front
-          walks.push({ front, back, toFront: want(front), toBack: want(back), t: 0, parent, mark });
-          walking.add(front).add(back);
-        }
-        for (const p of pullers) {
-          if (walking.has(p)) continue;
-          const next = want(p), key = keyOf(next);
-          if (key === p.tag.key) { p.setLook(next?.look ?? null); continue; }
-          const old = before.find((b) => b.p === p);
-          const leaving = old.key && !after.has(old.key);
-          // the old face squeezes away on its own spot
-          if (leaving) fly(p.c.team, old.player, () => p.tagAt, () => p.tagAt, SQUEEZE, null, { arc: 0, scale: [1, 0] });
-          const src = before.find((b) => b.key === key && b.p !== p && b.p.c.team === p.c.team);
-          p.tag.set(next);
-          const kind = changeKind === 'flip' ? 'flip' : 'fade';
-          if (!next) { p.changeLook(null, SQUEEZE, false, kind); continue; } // the slot's own puller comes back
-          p.tag.g.setAttribute('opacity', 0);
-          const show = () => { if (p.tag.key === key) p.tag.g.setAttribute('opacity', 1); };
-          if (src) { // straight along, no hop; the character changes on the face's clock as it lands
-            fly(p.c.team, next, () => src.p.tagAt, () => p.tagAt, SLIDE, show, { arc: 0 });
-            p.changeLook(next.look ?? null, SLIDE, true, kind);
-            continue;
+        for (const t of ['blue', 'pink']) {
+          const team = pullers.filter((p) => p.c.team === t);
+          const free = new Set(team);
+          const plan = SPOTS[t].map((gap, i) => ({ gap, player: (players[t] || [])[i] || null }));
+          for (const s of plan) { // players staying on the rope keep their puller
+            const p = s.player && team.find((x) => free.has(x) && x.tag.key === keyOf(s.player));
+            if (p) { s.p = p; free.delete(p); }
           }
-          // a new face grows where the old one was
-          clearTimeout(p.tag.timer);
-          p.tag.timer = setTimeout(() => {
-            if (p.tag.key !== key) return;
-            p.tag.g.setAttribute('opacity', 1);
-            p.changeLook(next.look ?? null, 300, false, kind); // as the face grows
-            if (typeof p.tag.pop.animate === 'function') {
-              p.tag.pop.animate([{ transform: 'scale(0)' }, { transform: 'scale(1.15)', offset: 0.65 }, { transform: 'scale(1)' }], { duration: 300, easing: 'ease-out' });
-            }
-          }, leaving ? SQUEEZE : 0);
+          for (const s of plan.filter((x) => !x.p)) { // the rest: a puller that is free, the one on this spot first
+            s.p = [...free].sort((a, b) => (b.gap === s.gap) - (a.gap === s.gap))[0];
+            free.delete(s.p);
+          }
+          for (const { p, gap, player } of plan) {
+            if (!p) continue;
+            if (p.tag.key === keyOf(player)) {
+              p.setLook(player?.look ?? null);
+              if (p.gap !== gap) {
+                if (gap < p.gap) p.g.parentNode.appendChild(p.g); // the one coming up passes in front
+                moves.push({ p, walk: [p.gap, gap], t: 0 });
+              }
+            } else moves.push({ p, swap: { to: gap, player }, t: 0 });
+          }
         }
       };
       clearTimeout(slideTimer);
@@ -829,14 +780,12 @@ export function createTug(svg, opts = {}) {
     }
 
     const ropeCenter = CX + pos * TRAVEL;
-    for (const p of pullers) p.pose(ropeCenter - p.dir * (p.c.gap + p.shift), dt, effort[p.c.team]);
+    for (const p of pullers) p.pose(ropeCenter - p.dir * (p.gap + p.shift), dt, effort[p.c.team]);
     stepPuffs(dt);
-    stepFlights(dt);
-    for (const p of pullers) if (p.swap) p.stepSwap(dt); // after the flights: a face and its character on one clock
-    stepWalks(dt);
+    stepMoves(dt);
 
     // the rope runs from the hindmost fists (a walking puller can be behind the back one for a moment)
-    const hind = Object.fromEntries(['blue', 'pink'].map((t) => [t, walks.length ? pullers.filter((p) => p.c.team === t).reduce((a, b) => (b.c.gap + b.shift > a.c.gap + a.shift ? b : a)) : backOf[t]]));
+    const hind = Object.fromEntries(['blue', 'pink'].map((t) => [t, pullers.filter((p) => p.c.team === t && p.alpha > 0.5).reduce((a, b) => (b.gap + b.shift > a.gap + a.shift ? b : a), pullers.find((p) => p.c.team === t))]));
     const dips = ['blue', 'pink'].map((t) => hind[t].drop * SCALE);
     drawRope(hind.blue.fistX, hind.pink.fistX, pos * TRAVEL, ...dips);
     marker.setAttribute('transform', `translate(${f(ropeCenter)} ${f((dips[0] + dips[1]) / 2)})`);
