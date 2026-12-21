@@ -574,6 +574,7 @@ export function createTug(svg, opts = {}) {
   // Faces moving between pullers fly here, over everyone (setPlayers with slide)
   // a team room's moves (setPlayers): { p, walk: [from, to] } or { p, swap: { to, player } }
   let moves = [];
+  const ropeDip = { blue: 0, pink: 0 }; // the rope's height at each side's back spot
   function stepMoves(dt, finish = false) {
     moves = moves.filter((m) => {
       const { p } = m;
@@ -590,6 +591,10 @@ export function createTug(svg, opts = {}) {
       if (m.t < MOVE.in) { // letting go: up and back, fading
         const k = Math.min(1, m.t / MOVE.out), o = 1 - (1 - k) ** 2;
         p.hop = MOVE.outHop * o; p.shift = MOVE.outBack * o; p.alpha = 1 - k;
+        return true;
+      }
+      if (!m.placed && !m.ready && (m.wait = (m.wait ?? 0) + dt) < 1.5 && !finish) {
+        m.t = MOVE.in - 1; // out of sight until the new player's picture is ready (1.5 s at most)
         return true;
       }
       if (!m.placed) { // out of sight: the new player takes it, up above their spot
@@ -684,7 +689,16 @@ export function createTug(svg, opts = {}) {
                 if (gap < p.gap) p.g.parentNode.appendChild(p.g); // the one coming up passes in front
                 moves.push({ p, walk: [p.gap, gap], t: 0 });
               }
-            } else moves.push({ p, swap: { to: gap, player }, t: 0 });
+            } else {
+              const m = { p, swap: { to: gap, player }, t: 0, ready: !player?.look?.href };
+              if (!m.ready) { // fetch the new player's picture now: they drop in once it's ready
+                const img = new Image();
+                img.src = player.look.href;
+                if (img.complete) m.ready = true;
+                else img.decode().then(() => { m.ready = true; }, () => { m.ready = true; });
+              }
+              moves.push(m);
+            }
           }
         }
       };
@@ -784,10 +798,14 @@ export function createTug(svg, opts = {}) {
     stepPuffs(dt);
     stepMoves(dt);
 
-    // the rope runs from the hindmost fists (a walking puller can be behind the back one for a moment)
-    const hind = Object.fromEntries(['blue', 'pink'].map((t) => [t, pullers.filter((p) => p.c.team === t && p.alpha > 0.5).reduce((a, b) => (b.gap + b.shift > a.gap + a.shift ? b : a), pullers.find((p) => p.c.team === t))]));
-    const dips = ['blue', 'pink'].map((t) => hind[t].drop * SCALE);
-    drawRope(hind.blue.fistX, hind.pink.fistX, pos * TRAVEL, ...dips);
+    // the rope ends at each side's back spot, whoever is moving along it: hands slide along a rope,
+    // it doesn't follow them. Its height there is the resting back puller's (kept while they move)
+    for (const t of ['blue', 'pink']) {
+      const back = SPOTS[t].at(-1), at = pullers.find((p) => p.c.team === t && p.gap === back && !moves.some((m) => m.p === p));
+      if (at) ropeDip[t] = at.drop * SCALE;
+    }
+    const dips = [ropeDip.blue, ropeDip.pink];
+    drawRope(ropeCenter - TEAMS.blue.dir * SPOTS.blue.at(-1), ropeCenter - TEAMS.pink.dir * SPOTS.pink.at(-1), pos * TRAVEL, ...dips);
     marker.setAttribute('transform', `translate(${f(ropeCenter)} ${f((dips[0] + dips[1]) / 2)})`);
     // the tails trail behind the rope's motion and sway a little at rest
     tailClock += dt;
