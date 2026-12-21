@@ -16,7 +16,7 @@
   overflow: hidden;
   color: var(--lv-text);
   font-family: 'Nunito', system-ui, sans-serif;
-  background: linear-gradient(180deg, var(--lv-surface) 0%, var(--lv-ground) 55%, #000 160%);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--lv-ground) 88%, #fff) 0%, var(--lv-ground) 55%, #000 160%);
 }
 .lv-bg {
   position: absolute; inset: 0; background-size: cover; background-position: center;

@@ -8,12 +8,18 @@ import { useEffect, useState } from 'react';
 import { adminFetch, adminUpload, Badge, Btn, Spinner } from '../../lib/adminUtils.jsx';
 import RoundPreview, { KINDS } from './RoundPreview';
 
+// The four a theme picks (Quizup lib/liveTheme.js PICKED_KEYS); the server works out the rest
+// for app versions before the 2026-12-22 redesign
 const KEYS = [
-  ['ground', 'Ground'], ['surface', 'Surface'], ['line', 'Lines'], ['accent', 'Accent'],
-  ['onAccent', 'Text on accent'], ['accent2', 'Second accent'], ['text', 'Text'], ['muted', 'Muted text'],
+  ['ground', 'Ground', 'The backdrop, and the tint over the picture'],
+  ['text', 'Text', 'The round title, set on the ground'],
+  ['accent', 'Effect colour', 'Embers and confetti'],
+  ['accent2', 'Second effect colour', 'Confetti'],
 ];
 const EFFECTS = ['none', 'snow', 'embers', 'fog', 'confetti'];
-const PAIRS = [['text', 'ground', 'Text on ground'], ['text', 'surface', 'Text on surface'], ['muted', 'surface', 'Muted text on surface'], ['onAccent', 'accent', 'Text on accent']];
+// The server's checks (CONTRAST_PAIRS): text on the ground, and ink or white on the effect
+// colour, which older app versions put button text on
+const PAIRS = [['text', 'ground', 'Text on ground'], ['onAccent', 'accent', 'Text on effect colour (older app versions)']];
 const HEX = /^#[0-9a-fA-F]{6}$/;
 
 function lum(hex) {
@@ -22,7 +28,8 @@ function lum(hex) {
 }
 const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
 
-const BLANK = { name: '', effect: 'none', palette: { ground: '#0E1230', surface: '#1B2150', line: '#343C7A', accent: '#FF4D8D', onAccent: '#14142B', accent2: '#2EC4D6', text: '#F3F5FF', muted: '#B9C0EA' } };
+const BLANK = { name: '', effect: 'none', palette: { ground: '#0E1230', text: '#F3F5FF', accent: '#FF4D8D', accent2: '#2EC4D6' } };
+const onAccent = a => (HEX.test(a ?? '') && ratio('#14142B', a) >= ratio('#FFFFFF', a) ? '#14142B' : '#FFFFFF');
 
 // Snap Firefox's file picker sometimes hands back nothing; say so rather than do nothing
 const NO_FILE = 'The browser didn\'t pass on a picture. Try again, drop it on the box, or paste it (Ctrl+V).';
@@ -45,8 +52,9 @@ export default function LiveThemes({ token }) {
   useEffect(() => { load(); }, []);
 
   if (!themes || !draft) return error ? <p className="text-sm text-red-600">{error}</p> : <Spinner />;
+  const pal = { ...draft.palette, onAccent: onAccent(draft.palette.accent) };
   const checks = PAIRS.map(([fg, bg, label]) => {
-    const r = HEX.test(draft.palette[fg] ?? '') && HEX.test(draft.palette[bg] ?? '') ? ratio(draft.palette[fg], draft.palette[bg]) : 0;
+    const r = HEX.test(pal[fg] ?? '') && HEX.test(pal[bg] ?? '') ? ratio(pal[fg], pal[bg]) : 0;
     return { label, r: Math.round(r * 10) / 10, pass: r >= 4.5 };
   });
   const canSave = draft.name.trim() && checks.every(c => c.pass) && !busy;
@@ -123,12 +131,12 @@ export default function LiveThemes({ token }) {
 
         <section className="bg-white border border-gray-200 rounded-xl p-4 grid grid-cols-2 gap-3">
           <h4 className="col-span-2 text-sm font-bold">Colours</h4>
-          {KEYS.map(([k, label]) => (
-            <label key={k} className="flex items-center gap-2 text-xs text-gray-700">
+          {KEYS.map(([k, label, hint]) => (
+            <label key={k} className="flex items-center gap-2 text-xs text-gray-700" title={hint}>
               <input type="color" value={HEX.test(draft.palette[k] ?? '') ? draft.palette[k] : '#000000'}
                      onChange={e => setDraft(d => ({ ...d, palette: { ...d.palette, [k]: e.target.value.toUpperCase() } }))}
                      className="w-8 h-8 rounded border border-gray-300 p-0" aria-label={label} />
-              <span className="flex-1">{label}</span>
+              <span className="flex-1 flex flex-col"><span>{label}</span><span className="text-[11px] text-gray-400">{hint}</span></span>
               <input value={draft.palette[k] ?? ''} onChange={e => setDraft(d => ({ ...d, palette: { ...d.palette, [k]: e.target.value } }))}
                      className="w-20 border border-gray-300 rounded px-1.5 py-1 font-mono text-[11px]" aria-label={`${label} hex`} />
             </label>
