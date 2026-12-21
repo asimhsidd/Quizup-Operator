@@ -45,6 +45,7 @@ const el = (tag, attrs, parent) => {
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const f = (n) => (Math.round(n * 10) / 10).toString();
+const f3 = (n) => (Math.round(n * 1000) / 1000).toString(); // scale factors: a tenth is too coarse
 const DEG = 180 / Math.PI;
 
 /* ---------------- the art, in its 1024 px coordinates ---------------- */
@@ -403,12 +404,13 @@ Puller.prototype.pose = function (fistX, dt, team) {
     const k = this.land / MOVE.land;
     if (k >= 1) this.land = null;
     else {
-      const sy = 1 - 0.14 * Math.exp(-4 * k) * Math.cos(Math.PI * 2.2 * k);
-      squash = ` translate(520 ${FOOT_BOTTOM}) scale(${f(1 + (1 - sy) * 0.6)} ${f(sy)}) translate(-520 ${-FOOT_BOTTOM})`;
+      // from full height: down into a squash, a touch of stretch, and back to exactly full height
+      const sy = 1 - 0.12 * Math.exp(-3.5 * k) * Math.sin(2 * Math.PI * k);
+      squash = ` translate(520 ${FOOT_BOTTOM}) scale(${f3(1 + (1 - sy) * 0.6)} ${f3(sy)}) translate(-520 ${-FOOT_BOTTOM})`;
     }
   }
   if (this.shownAlpha !== this.alpha) { this.shownAlpha = this.alpha; this.g.setAttribute('opacity', f(this.alpha)); }
-  this.g.setAttribute('transform', `translate(${f(fistX)} ${f(this.fistY - this.hop * SCALE)}) scale(${f(this.dir * SCALE)} ${SCALE}) translate(${-FIST[0]} ${-FIST[1]})${squash}`);
+  this.g.setAttribute('transform', `translate(${f(fistX)} ${f(this.fistY - this.hop * SCALE)}) scale(${f3(this.dir * SCALE)} ${SCALE}) translate(${-FIST[0]} ${-FIST[1]})${squash}`);
   this.body.setAttribute('transform', `rotate(${f(theta * DEG)} ${FIST[0]} ${FIST[1]})`);
   const head = rotAbout(TAG.head, FIST, theta); // above the cap, staying upright
   this.tag.g.setAttribute('transform', `translate(${f(head[0])} ${f(head[1] - TAG.R - TAG.lift)})`);
