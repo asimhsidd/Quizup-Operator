@@ -21,6 +21,8 @@ backend's `/api/admin/*` routes and its admin socket room.
   Google Web client's authorised JavaScript origins.
 - **Backend URL:** `VITE_BACKEND_URL` (build time). Empty in dev, where Vite proxies to
   `localhost:3001`. In production the backend must list this origin in `EXTRA_ORIGINS`.
+- **The rope (Economy → Pullers' preview)** is the game's own `tugScene.js`, copied into `src/vendor/rope` by
+  `scripts/sync-rope.sh`. Edit it in the app, then sync; never edit the copy.
 - **Socket listeners:** pass the handler to `socket.off(event, handler)`.
 - **Deploy:** push to `main` → GitHub Actions → GHCR → Coolify (`operator.kwiz.live`). Runbook: `Quizup/docs/deployment.md`.
 - **Verify locally** against the Quizup local stack, not prod.
