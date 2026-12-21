@@ -254,10 +254,12 @@ function makeShoe(parent, far) {
  * band in the team colour, or the player's initial on a colour. It floats above the
  * puller's cap and rides the body's sway; the character itself is untouched.
  * Sizes are in art px (x SCALE = scene px): R 110 is a ~45 px sticker in the 800 px scene. */
-// changeLook's growth, in art px: from the middle of the head (at), out to r (the soft rim's
-// inner edge then clears the far corners of the body), starting when the face is `from` of the way;
-// the legs take their colours when the rim reaches the waist
-const GROW = { at: [326, 190], r: 640, soft: 0.25, from: 0.6, waist: 400 };
+// changeLook's poof: the cloud bursts at `at` of a face's slide and covers the puller by the time
+// it lands (cover s); a change in place swaps after `quick` ms. Puffs: [x, y, r] in art px.
+const POOF = {
+  at: 0.78, quick: 110, cover: 0.09, hold: 0.04, fade: 0.2, pop: 0.3,
+  puffs: [[420, 300, 120], [300, 220, 95], [420, 150, 85], [540, 250, 90], [330, 380, 105], [480, 390, 100], [410, 540, 85]],
+};
 const ease = (u) => (u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2); // a sliding face's ease
 const TAG = { head: [318, 91], R: 110, lift: 26, ink: 16, band: 12 };
 const FOIL = ['#FF4D8D', '#FFE14D', '#3DDC84', '#2EC4D6', '#8B5CF6', '#FF4D8D'];
@@ -345,17 +347,8 @@ function Puller(layer, c, scene) {
   this.seat = el('path', { fill: 'none', stroke: INK, 'stroke-width': OUTLINE_W, 'stroke-linecap': 'round' }, this.g);
   this.pocket = el('path', { fill: 'none', stroke: jeans(false).stitch, 'stroke-width': 2.6, 'stroke-dasharray': '6 5', 'stroke-linecap': 'round' }, this.g);
   this.body = art('body');
-  // the next character (changeLook): it spreads out from the head as a sliding face lands on it,
-  // through a mask: a soft-edged circle on the head that grows
-  this.next = art('next');
-  const mid = `pm${++uid}`;
-  const mask = el('mask', { id: mid, maskUnits: 'userSpaceOnUse', x: -400, y: -400, width: 1800, height: 1800 }, this.g);
-  const grad = el('radialGradient', { id: `${mid}g` }, mask);
-  for (const [o, c2] of [[0, '#fff'], [1 - GROW.soft, '#fff'], [1, '#000']]) el('stop', { offset: o, 'stop-color': c2 }, grad);
-  this.grow = el('circle', { cx: GROW.at[0], cy: GROW.at[1], r: 0, fill: `url(#${mid}g)` }, mask);
-  this.maskRef = `url(#${mid})`;
-  this.next.setAttribute('display', 'none');
-  this.swap = null;
+  this.swap = null; // a character change under way (changeLook)
+  this.pop = null; // s since a new character popped out of its cloud
   this.tag = new Sticker(this.g, shirtOf(c), this.dir);
   this.look = undefined;
   this.setLook(null);
@@ -372,52 +365,36 @@ const placeImage = (img, look, c) => {
   setHref(img, look?.href ?? BODIES[`${shirtOf(c)}-${c.skin}`]);
 };
 Puller.prototype.setLook = function (look) {
-  if (this.swap) { this.swap = null; this.next.setAttribute('display', 'none'); }
+  this.swap = null;
   const key = lookKey(look);
   if (key === this.look) return;
   this.look = key;
   placeImage(this.body, look, this.c);
-  this.dressLegs(look);
-};
-Puller.prototype.dressLegs = function (look) { // trousers and ankles
   const vars = Object.entries(look?.vars ?? {}).map(([k, v]) => `${k}:${v}`).join(';');
   this.g.setAttribute('style', vars ? `${this.style};${vars}` : this.style);
 };
 
 /**
- * A new player takes this puller (a face moving in a team room). The new character comes in on the
- * face's own clock (ms, the same ease, stepped in the same frame), so the two move as one:
- *  slide: the face slides along from another puller. The old character pulls on, whole, while the
- *    face travels; as it comes in to land (the last GROW.from of its ease) the new one spreads out
- *    from the head, under the face, and is whole on the frame the face lands;
- *  !slide: the face grows or squeezes in place; the new character dissolves in with it.
- * When the face lands the legs take the new colours and a puff of dust goes up.
+ * A new player takes this puller (a face moving in a team room): a cartoon poof. On the face's own
+ * clock (ms, stepped in the same frame as its flight), a cloud bursts over the puller just before
+ * the face lands (POOF.at of the way), the character swaps behind it as the face lands, and the new
+ * one pops out with a squash and stretch while the cloud blows away. Only small shapes move and
+ * fade (no masks or filters), so a phone draws it at full speed.
+ *   slide false: the face pops up or squeezes away in place: the poof comes at once.
  */
 Puller.prototype.changeLook = function (look, ms, slide = false) {
   if (lookKey(look) === this.look) { this.setLook(look); return; }
-  placeImage(this.next, look, this.c);
-  this.next.removeAttribute('display');
-  if (slide) {
-    this.next.setAttribute('mask', this.maskRef);
-    this.next.setAttribute('opacity', 1);
-  } else {
-    this.next.removeAttribute('mask');
-  }
-  this.swap = { look, t: 0, ms: Math.max(1, ms), slide };
+  this.swap = { look, t: 0, ms: slide ? ms : POOF.quick, at: slide ? POOF.at : 0, cloud: false };
   this.stepSwap(0);
 };
 Puller.prototype.stepSwap = function (dt) {
   const sw = this.swap;
   sw.t += dt * 1000;
-  const u = Math.min(1, sw.t / sw.ms), e = ease(u);
-  if (sw.slide) {
-    const g = clamp((e - GROW.from) / (1 - GROW.from), 0, 1);
-    this.grow.setAttribute('r', f(GROW.r * g)); // on the face's own ease: it settles as the face does
-    if (!sw.legs && GROW.r * g * (1 - GROW.soft) >= GROW.waist) { sw.legs = true; this.dressLegs(sw.look); } // as it reaches them
-  } else this.next.setAttribute('opacity', f(e));
+  const u = Math.min(1, sw.t / sw.ms);
+  if (!sw.cloud && u >= sw.at) { sw.cloud = true; this.scene.poof(this); }
   if (u < 1) return;
   this.setLook(sw.look);
-  if (this.fistX != null) this.scene.dust(this.toScene([520, FOOT_BOTTOM]), 1.2);
+  this.pop = 0;
 };
 
 // art coordinates -> scene coordinates (for dust)
@@ -441,9 +418,18 @@ Puller.prototype.pose = function (fistX, dt, team) {
   }
   this.fistY = ROPE_Y + this.drop * SCALE;
   this.shadow.setAttribute('cy', f(FOOT_BOTTOM - 2 - this.drop));
-  this.g.setAttribute('transform', `translate(${f(fistX)} ${f(this.fistY)}) scale(${f(this.dir * SCALE)} ${SCALE}) translate(${-FIST[0]} ${-FIST[1]})`);
+  let squash = '';
+  if (this.pop != null) { // out of the cloud: a squash, a stretch, settling (about the feet)
+    this.pop += dt;
+    const k = this.pop / POOF.pop;
+    if (k >= 1) this.pop = null;
+    else {
+      const sy = 1 - 0.14 * Math.exp(-4 * k) * Math.cos(Math.PI * 2.2 * k);
+      squash = ` translate(520 ${FOOT_BOTTOM}) scale(${f(1 + (1 - sy) * 0.6)} ${f(sy)}) translate(-520 ${-FOOT_BOTTOM})`;
+    }
+  }
+  this.g.setAttribute('transform', `translate(${f(fistX)} ${f(this.fistY)}) scale(${f(this.dir * SCALE)} ${SCALE}) translate(${-FIST[0]} ${-FIST[1]})${squash}`);
   this.body.setAttribute('transform', `rotate(${f(theta * DEG)} ${FIST[0]} ${FIST[1]})`);
-  if (this.swap) this.next.setAttribute('transform', `rotate(${f(theta * DEG)} ${FIST[0]} ${FIST[1]})`);
   const head = rotAbout(TAG.head, FIST, theta); // above the cap, staying upright
   this.tag.g.setAttribute('transform', `translate(${f(head[0])} ${f(head[1] - TAG.R - TAG.lift)})`);
   this.tagAt = this.toScene([head[0], head[1] - TAG.R - TAG.lift]); // for a face sliding between pullers
@@ -603,7 +589,40 @@ export function createTug(svg, opts = {}) {
   const pullers = cast.map((c) => new Puller(bodies, c.gap > 100 && opts.backGap ? { ...c, gap: opts.backGap } : c, scene));
   const backOf = Object.fromEntries(['blue', 'pink'].map((t) => [t, pullers.filter((p) => p.c.team === t).reduce((a, b) => (b.c.gap > a.c.gap ? b : a))]));
   // Faces moving between pullers fly here, over everyone (setPlayers with slide)
+  // poofs (changeLook): over the pullers, under a face in flight. Each puff is an ink disc with a
+  // cream one on top, so the cloud has one outline round its edge
+  const cloudLayer = el('g', {}, svg);
   const flyLayer = el('g', {}, svg);
+  let clouds = [];
+  scene.poof = (p) => {
+    const g = el('g', {}, cloudLayer);
+    const ink = el('g', { fill: INK }, g), cream = el('g', { fill: '#fffaf0' }, g);
+    const puffs = POOF.puffs.map(([x, y, r], i) => {
+      const at = p.toScene([x, y]);
+      return { at, r: r * SCALE, d: 0.03 * (i % 3), drift: (i % 2 ? 1 : -1) * (6 + 4 * (i % 3)), o: el('circle', { cx: f(at[0]), cy: f(at[1]), r: 0 }, ink), c: el('circle', { cx: f(at[0]), cy: f(at[1]), r: 0 }, cream) };
+    });
+    clouds.push({ g, puffs, t: 0 });
+  };
+  function stepClouds(dt) {
+    const { cover, hold, fade } = POOF;
+    clouds = clouds.filter((cl) => {
+      cl.t += dt;
+      for (const pf of cl.puffs) {
+        const t = cl.t - pf.d;
+        let k, rise = 0;
+        if (t < cover) { const u = Math.max(0, t / cover); k = 1 + 2.7 * (u - 1) ** 3 + 1.7 * (u - 1) ** 2; } // out, with a little overshoot
+        else if (t < cover + hold) k = 1;
+        else { rise = Math.min(1, (t - cover - hold) / fade); k = 1 + 0.25 * rise; } // swells and drifts up as it fades
+        const x = pf.at[0] + pf.drift * rise, y = pf.at[1] - 18 * rise;
+        for (const [c, r] of [[pf.o, (pf.r + 3) * k], [pf.c, pf.r * k]]) { c.setAttribute('cx', f(x)); c.setAttribute('cy', f(y)); c.setAttribute('r', f(Math.max(0, r))); }
+      }
+      const gone = Math.min(1, Math.max(0, (cl.t - cover - hold) / fade));
+      cl.g.setAttribute('opacity', f(1 - gone * gone)); // the cloud fades as one
+      if (cl.t < cover + hold + fade + 0.1) return true;
+      cl.g.remove();
+      return false;
+    });
+  }
   let flights = [], slideTimer = null;
   // fl: a sticker flying from one spot to another (arc: how high it hops), or squeezing away in
   // place (scale [1, 0])
@@ -690,7 +709,7 @@ export function createTug(svg, opts = {}) {
           if (leaving) fly(p.c.team, old.player, () => p.tagAt, () => p.tagAt, SQUEEZE, null, { arc: 0, scale: [1, 0] });
           const src = before.find((b) => b.key === key && b.p !== p && b.p.c.team === p.c.team);
           p.tag.set(next);
-          if (!next) { p.changeLook(null, SQUEEZE); continue; } // the slot's own puller dissolves back in
+          if (!next) { p.changeLook(null, SQUEEZE); continue; } // the slot's own puller comes back, in a poof
           p.tag.g.setAttribute('opacity', 0);
           const show = () => { if (p.tag.key === key) p.tag.g.setAttribute('opacity', 1); };
           if (src) { // straight along, no hop; the character is painted on behind the face, on its clock
@@ -703,7 +722,7 @@ export function createTug(svg, opts = {}) {
           p.tag.timer = setTimeout(() => {
             if (p.tag.key !== key) return;
             p.tag.g.setAttribute('opacity', 1);
-            p.changeLook(next.look ?? null, 300); // dissolves in as the face grows
+            p.changeLook(next.look ?? null, 300); // a poof as the face grows
             if (typeof p.tag.pop.animate === 'function') {
               p.tag.pop.animate([{ transform: 'scale(0)' }, { transform: 'scale(1.15)', offset: 0.65 }, { transform: 'scale(1)' }], { duration: 300, easing: 'ease-out' });
             }
@@ -806,6 +825,7 @@ export function createTug(svg, opts = {}) {
     stepPuffs(dt);
     stepFlights(dt);
     for (const p of pullers) if (p.swap) p.stepSwap(dt); // after the flights: a face and its character on one clock
+    stepClouds(dt);
 
     const dips = ['blue', 'pink'].map((t) => backOf[t].drop * SCALE);
     drawRope(backOf.blue.fistX, backOf.pink.fistX, pos * TRAVEL, ...dips);
