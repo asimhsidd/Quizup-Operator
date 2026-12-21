@@ -1,6 +1,6 @@
 // Economy. Overview: coins, Play purchases, KWIZ+, rewarded ads and KWIZ Live over a window, the
 // refunds list, and the fraud signals (Quizup lib/economy.js). Store & pricing: the shop's
-// catalogue and the coin, KWIZ+ and ad settings. Units only: Play sets and
+// catalogue and the coin, KWIZ+ and ad settings. Pullers: the characters on the rope (components/Pullers.jsx). Units only: Play sets and
 // localises prices, so money is in Play Console. Bots and test purchases are left out.
 import { useEffect, useState } from 'react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
@@ -9,6 +9,7 @@ import { usePlayerStore } from '../store/playerStore';
 import { StatCard, SectionHeading, Table, Pills, n } from '../components/Panels.jsx';
 import SettingsSection from '../components/SettingsSection.jsx';
 import StoreCatalogue from '../components/StoreCatalogue.jsx';
+import Pullers from '../components/Pullers.jsx';
 import { useFocusView } from '../store/navStore';
 
 const CHART_TOOLTIP_STYLE = {
@@ -270,8 +271,9 @@ export default function EconomyTab({ token }) {
   useFocusView('economy', setView);
   return (
     <div className="flex flex-col gap-5">
-      <Pills options={[['overview', 'Overview'], ['store', 'Store & pricing']]} value={view} onChange={setView} />
+      <Pills options={[['overview', 'Overview'], ['store', 'Store & pricing'], ['pullers', 'Pullers']]} value={view} onChange={setView} />
       {view === 'overview' && <Overview token={token} />}
+      {view === 'pullers' && <Pullers token={token} />}
       {view === 'store' && (
         <>
           <StoreCatalogue token={token} />
