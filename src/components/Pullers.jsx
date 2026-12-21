@@ -275,7 +275,7 @@ export default function Pullers({ token }) {
           The picker shows four a row: {live} KWIZ+ pullers live{live % 4 ? `, the last row has ${live % 4}` : ', every row full'}.
           Players only see pullers while <b>Pullers (pick your character)</b> is on (Store &amp; pricing → KWIZ+).
         </p>
-        <div><Btn variant="primary" onClick={() => { setRelease(null); setEdit({ ...BLANK }); }}>+ New character</Btn></div>
+        <div><Btn variant="primary" onClick={() => { setRelease(null); setEdit({ ...BLANK, sort: Math.floor(Math.max(90, ...(data?.pullers ?? []).map(r => r.sort)) / 10) * 10 + 10 }); }}>+ New character</Btn></div>
       </section>
 
       {edit && <PairForm key={edit.pair || 'new'} token={token} start={edit} falReady={data.falReady} onCancel={() => setEdit(null)} onSaved={() => { setEdit(null); load(); }} />}
