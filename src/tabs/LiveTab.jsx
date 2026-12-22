@@ -14,6 +14,7 @@ import LiveReports from '../components/live/LiveReports.jsx';
 import LivePlanning from '../components/live/LivePlanning.jsx';
 
 import { RoundMix, EventMix, mixSummary, weightsOfEvent } from '../components/live/RoundMix.jsx';
+import { AudiencePicker, TopicPicker, SettingsOverrides, usesTopics, eventSummary } from '../components/live/EventAudience.jsx';
 
 const STATUS_COLOR = {
   scheduled: 'bg-cyan-100 text-cyan-700',
@@ -81,7 +82,8 @@ function LiveEvents({ token }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [form, setForm] = useState({ startsAt: '', prizeXp: '', minPlayers: '', questionCount: '', name: '', weights: { classic: 1 }, themeId: '' });
+  const [form, setForm] = useState({ startsAt: '', prizeXp: '', minPlayers: '', questionCount: '', name: '', weights: { classic: 1 }, themeId: '',
+    places: [], audienceLabel: '', topics: { ids: [], categoryId: '' }, settings: {} });
   const [openId, setOpenId] = useState(null);
 
   async function load() {
@@ -141,6 +143,9 @@ function LiveEvents({ token }) {
                 ...(form.prizeXp && { prizeXp: Number(form.prizeXp) }),
                 ...(form.minPlayers && { minPlayers: Number(form.minPlayers) }),
                 ...(form.questionCount && { questionCount: Number(form.questionCount) }),
+                places: form.places, audienceLabel: form.audienceLabel.trim() || null,
+                ...(usesTopics(form.weights) && { topicIds: form.topics.ids.map(t => t.id), categoryId: form.topics.categoryId || null }),
+                settings: Object.fromEntries(Object.entries(form.settings).filter(([, v]) => v !== '' && v != null).map(([k, v]) => [k, Number(v)])),
               },
             }, token));
           }}
@@ -178,6 +183,19 @@ function LiveEvents({ token }) {
             <RoundMix weights={form.weights} onChange={weights => setForm(f => ({ ...f, weights }))}
                       rounds={Number(form.questionCount) || s.questionCount} />
           </div>
+          <div className="col-span-2 sm:col-span-5 border-t border-gray-100 pt-3">
+            <AudiencePicker token={token} places={form.places} onChange={places => setForm(f => ({ ...f, places }))}
+                            label={form.audienceLabel} onLabel={audienceLabel => setForm(f => ({ ...f, audienceLabel }))} />
+          </div>
+          {usesTopics(form.weights) && (
+            <div className="col-span-2 sm:col-span-5">
+              <TopicPicker token={token} value={form.topics} onChange={topics => setForm(f => ({ ...f, topics }))} />
+            </div>
+          )}
+          <div className="col-span-2 sm:col-span-5">
+            <SettingsOverrides globals={s} value={form.settings} onChange={settings => setForm(f => ({ ...f, settings }))} />
+          </div>
+          <p className="col-span-2 sm:col-span-5 text-xs text-gray-500">One event runs at a time: a time that overlaps another event (the daily one included) is refused.</p>
           <div className="col-span-2 sm:col-span-5 flex items-center gap-3">
             <Btn type="submit" variant="primary" disabled={busy || !Object.values(form.weights).some(v => v > 0)}>Schedule</Btn>
             {(form.weights.word_rush ?? 0) > 0 && (
@@ -221,6 +239,7 @@ function LiveEvents({ token }) {
                 <td className="px-4 py-2 tabular-nums">{openId === e.id ? '▾ ' : '▸ '}{new Date(e.starts_at).toLocaleString()}</td>
                 <td className="px-4 py-2 text-xs" onClick={ev => e.status === 'scheduled' && ev.stopPropagation()}>
                   <div className="font-semibold text-gray-800">{e.name ?? 'KWIZ Live'}</div>
+                  {eventSummary(e) && <div className="mt-0.5 max-w-md text-cyan-800">{eventSummary(e)}</div>}
                   {e.status === 'scheduled' ? (
                     <div className="flex gap-1 mt-1">
                       <select value={e.theme_id ?? ''} disabled={busy} aria-label="Theme"
