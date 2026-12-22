@@ -12,6 +12,7 @@ import LiveThemes from '../components/live/LiveThemes.jsx';
 import LivePuzzles from '../components/live/LivePuzzles.jsx';
 import LiveReports from '../components/live/LiveReports.jsx';
 import LivePlanning from '../components/live/LivePlanning.jsx';
+import LiveSeries from '../components/live/LiveSeries.jsx';
 
 import { RoundMix, EventMix, mixSummary, weightsOfEvent } from '../components/live/RoundMix.jsx';
 import { AudiencePicker, TopicPicker, SettingsOverrides, usesTopics, eventSummary } from '../components/live/EventAudience.jsx';
@@ -66,11 +67,13 @@ function EventDetail({ id, token }) {
 
 export default function LiveTab({ token }) {
   const [view, setView] = useState('events');
+  const [prefill, setPrefill] = useState(null); // Planning's Schedule here: the event form filled in
   return (
     <div className="flex flex-col gap-5">
-      <Pills options={[['events', 'Events'], ['planning', 'Planning'], ['themes', 'Themes'], ['puzzles', 'Word Rush puzzles'], ['reports', 'Reports']]} value={view} onChange={setView} />
-      {view === 'events' && <LiveEvents token={token} />}
-      {view === 'planning' && <LivePlanning token={token} />}
+      <Pills options={[['events', 'Events'], ['series', 'Series'], ['planning', 'Planning'], ['themes', 'Themes'], ['puzzles', 'Word Rush puzzles'], ['reports', 'Reports']]} value={view} onChange={setView} />
+      {view === 'events' && <LiveEvents token={token} prefill={prefill} />}
+      {view === 'series' && <LiveSeries token={token} />}
+      {view === 'planning' && <LivePlanning token={token} onSchedule={p => { setPrefill({ ...p, at: Date.now() }); setView('events'); }} />}
       {view === 'themes' && <LiveThemes token={token} />}
       {view === 'puzzles' && <LivePuzzles token={token} />}
       {view === 'reports' && <LiveReports token={token} />}
@@ -78,13 +81,18 @@ export default function LiveTab({ token }) {
   );
 }
 
-function LiveEvents({ token }) {
+function LiveEvents({ token, prefill }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState({ startsAt: '', prizeXp: '', minPlayers: '', maxPlayers: '', questionCount: '', name: '', weights: { classic: 1 }, themeId: '',
     places: [], audienceLabel: '', topics: { ids: [], categoryId: '' }, settings: {} });
   const [openId, setOpenId] = useState(null);
+  useEffect(() => {
+    if (!prefill) return;
+    setForm(f => ({ ...f, startsAt: prefill.startsAt ?? f.startsAt, places: prefill.places ?? f.places, audienceLabel: '' }));
+    setTimeout(() => document.getElementById('live-starts')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
+  }, [prefill?.at]);
 
   async function load() {
     try { setData(await adminFetch('/admin/live', {}, token)); setError(''); }
@@ -110,7 +118,7 @@ function LiveEvents({ token }) {
             <h2 className="text-lg font-bold text-[#1A1A2E]">KWIZ Live</h2>
             <p className="text-sm text-gray-600">
               {s.enabled
-                ? `On. One event a day at ${s.dailyTime} (${s.timezone}). The pool grows ${s.poolPerPlayer ?? 100} XP a player, from ${(s.poolMin ?? 2000).toLocaleString()} up to ${s.prizeXp.toLocaleString()} XP; survivors split it${s.minEach > 0 ? `, at least ${s.minEach} each` : ' evenly'}, and get the Champion plate for ${s.championDays ?? 7} days. Under ${s.minPlayers} players it runs as practice with no prize.`
+                ? `On. The daily event at ${s.dailyTime} (${s.timezone}) and any other series are in Series. The pool grows ${s.poolPerPlayer ?? 100} XP a player, from ${(s.poolMin ?? 2000).toLocaleString()} up to ${s.prizeXp.toLocaleString()} XP; survivors split it${s.minEach > 0 ? `, at least ${s.minEach} each` : ' evenly'}, and get the Champion plate for ${s.championDays ?? 7} days. Under ${s.minPlayers} players it runs as practice with no prize.`
                 : 'Off. Players see nothing. Turn it on when there are enough real players to fill a room.'}
             </p>
           </div>
@@ -123,7 +131,7 @@ function LiveEvents({ token }) {
           </Btn>
         </div>
         <p className="text-xs text-gray-500">
-          Time, zone, prize, minimum players, question count and round length are in Settings at the bottom of this page.
+          Prize, minimum players, question count, round length and Live seats are in Settings at the bottom of this page; the daily time and zone, in Series.
         </p>
         {error && <p className="text-red-600 text-sm">{error}</p>}
       </section>

@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine } from 'recharts';
 import { adminFetch, Spinner } from '../../lib/adminUtils.jsx';
 import { Pills, SectionHeading, StatCard, Table, n } from '../Panels.jsx';
+import LiveTimeline from './LiveTimeline.jsx';
 
 const WEEKDAY = '#257de0';
 const WEEKEND = '#f47230';
@@ -28,7 +29,25 @@ function Select({ label, value, onChange, children }) {
   );
 }
 
-function Slots({ title, colour, slots, now, dailyHour }) {
+/**
+ * The next start at `hour` o'clock in `zone` on a weekday (or weekend) at least 15 minutes away,
+ * as a datetime-local value in this browser's own time (the event form's).
+ */
+export function nextAt(hour, weekend, zone, from = Date.now()) {
+  const fmt = new Intl.DateTimeFormat('en-GB', { timeZone: zone, weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  let t = Math.ceil((from + 15 * 60_000) / 3600_000) * 3600_000;
+  for (let i = 0; i < 24 * 9; i++, t += 3600_000) {
+    const p = Object.fromEntries(fmt.formatToParts(new Date(t)).map(x => [x.type, x.value]));
+    if (Number(p.hour) !== hour || p.minute !== '00') continue;
+    if (['Sat', 'Sun'].includes(p.weekday) !== weekend) continue;
+    const d = new Date(t);
+    const pad = v => String(v).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+  return null;
+}
+
+function Slots({ title, colour, slots, now, dailyHour, onSchedule }) {
   return (
     <div className="rounded-xl border border-[#E0E0E0] bg-white p-4">
       <div className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-gray-500">
@@ -38,7 +57,12 @@ function Slots({ title, colour, slots, now, dailyHour }) {
         {slots.map((s, i) => (
           <li key={s.hour} className="flex justify-between">
             <span><span className="mr-2 text-gray-400">{i + 1}</span><b className="text-[#1A1A2E]">{hourLabel(s.hour)}</b></span>
-            <span className="text-gray-600">{s.players} players</span>
+            <span className="text-gray-600">
+              {s.players} players
+              {onSchedule && (
+                <button type="button" onClick={() => onSchedule(s.hour)} className="ml-2 text-xs font-semibold text-cyan-700 hover:underline">Schedule here</button>
+              )}
+            </span>
           </li>
         ))}
       </ol>
@@ -50,7 +74,7 @@ function Slots({ title, colour, slots, now, dailyHour }) {
   );
 }
 
-export default function LivePlanning({ token }) {
+export default function LivePlanning({ token, onSchedule }) {
   const [f, setF] = useState({ days: 30, cc: '', city: '', tz: '' });
   const [opts, setOpts] = useState(null);
   const [d, setD] = useState(null);
@@ -95,7 +119,7 @@ export default function LivePlanning({ token }) {
   return (
     <div className={`mt-4 ${loading ? 'opacity-60' : ''}`}>
       <p className="mb-3 text-xs text-gray-500">
-        Every Live event is one event for everyone, at one moment. Pick the audience to plan for and a clock to read it in.
+        Pick the audience to plan for and a clock to read it in. Schedule here opens the event form for that audience at that hour.
         Real players only; averages are players about in that hour on a typical day.
       </p>
       <div className="mb-5 flex flex-wrap items-end gap-3 rounded-xl border border-[#E0E0E0] bg-white px-3 py-2.5 shadow-sm">
@@ -118,10 +142,15 @@ export default function LivePlanning({ token }) {
         </Select>
       </div>
 
+      <SectionHeading>The week ahead</SectionHeading>
+      <LiveTimeline token={token} zone={f.tz || d.zone} />
+
       <SectionHeading>When: players about, hour by hour</SectionHeading>
       <div className="mb-4 grid gap-3 md:grid-cols-2">
-        <Slots title="Best weekday hours" colour={WEEKDAY} slots={d.best.weekday} now={d.now.weekday} dailyHour={dailyHour} />
-        <Slots title="Best weekend hours" colour={WEEKEND} slots={d.best.weekend} now={d.now.weekend} dailyHour={dailyHour} />
+        <Slots title="Best weekday hours" colour={WEEKDAY} slots={d.best.weekday} now={d.now.weekday} dailyHour={dailyHour}
+               onSchedule={onSchedule && (hour => onSchedule({ startsAt: nextAt(hour, false, f.tz || d.zone), places: f.cc ? [{ cc: f.cc, region: '', city: f.city }] : [] }))} />
+        <Slots title="Best weekend hours" colour={WEEKEND} slots={d.best.weekend} now={d.now.weekend} dailyHour={dailyHour}
+               onSchedule={onSchedule && (hour => onSchedule({ startsAt: nextAt(hour, true, f.tz || d.zone), places: f.cc ? [{ cc: f.cc, region: '', city: f.city }] : [] }))} />
       </div>
       <div className="mb-8 rounded-xl border border-[#E0E0E0] bg-white p-4">
         <div className="mb-2 flex flex-wrap items-center gap-4 text-xs text-gray-600">

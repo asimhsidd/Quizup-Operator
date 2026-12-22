@@ -14,7 +14,7 @@ const BODY_MAX = 240;
 const input = 'border border-gray-300 rounded-lg px-2 py-1.5 text-sm text-gray-900';
 
 const segmentText = s => [
-  s.country ? `in ${s.country}` : 'everywhere',
+  s.country ? `in ${[s.city, s.region, s.country].filter(Boolean).join(', ')}` : 'everywhere',
   s.inactiveDays ? `away ${s.inactiveDays}+ days` : null,
   s.plus === 'plus' ? 'KWIZ+ only' : s.plus === 'free' ? 'without KWIZ+' : null,
 ].filter(Boolean).join(', ');
@@ -24,7 +24,7 @@ function Campaigns({ token }) {
   const openPlayer = usePlayerStore(s => s.openPlayer);
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
-  const [seg, setSeg] = useState({ country: '', inactiveDays: '', plus: 'any' });
+  const [seg, setSeg] = useState({ country: '', region: '', city: '', inactiveDays: '', plus: 'any' });
   const [msg, setMsg] = useState({ title: '', body: '' });
   const [preview, setPreview] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -42,9 +42,9 @@ function Campaigns({ token }) {
     return () => clearInterval(t);
   }, [sending]);
 
-  const segment = { country: seg.country.trim(), inactiveDays: seg.inactiveDays, plus: seg.plus };
+  const segment = { country: seg.country.trim(), region: seg.country ? seg.region.trim() : '', city: seg.country ? seg.city.trim() : '', inactiveDays: seg.inactiveDays, plus: seg.plus };
   // A changed segment needs a new preview before it can be sent
-  useEffect(() => { setPreview(null); }, [seg.country, seg.inactiveDays, seg.plus]);
+  useEffect(() => { setPreview(null); }, [seg.country, seg.region, seg.city, seg.inactiveDays, seg.plus]);
 
   async function doPreview() {
     setBusy(true);
@@ -89,6 +89,20 @@ function Campaigns({ token }) {
             <input value={seg.country} maxLength={2} placeholder="AU" className={input}
                    onChange={e => setSeg(s => ({ ...s, country: e.target.value.toUpperCase() }))} />
           </label>
+          {seg.country.length === 2 && (
+            <>
+              <label className="flex flex-col gap-1 text-xs font-semibold text-gray-600">
+                State or region (blank = all)
+                <input value={seg.region} maxLength={80} placeholder="New South Wales" className={input}
+                       onChange={e => setSeg(s => ({ ...s, region: e.target.value }))} />
+              </label>
+              <label className="flex flex-col gap-1 text-xs font-semibold text-gray-600">
+                City (blank = all)
+                <input value={seg.city} maxLength={80} placeholder="Sydney" className={input}
+                       onChange={e => setSeg(s => ({ ...s, city: e.target.value }))} />
+              </label>
+            </>
+          )}
           <label className="flex flex-col gap-1 text-xs font-semibold text-gray-600">
             Away at least (days, blank = anyone)
             <input type="number" min="1" max="365" value={seg.inactiveDays} className={input}
