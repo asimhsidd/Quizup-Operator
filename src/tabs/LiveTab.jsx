@@ -82,7 +82,7 @@ function LiveEvents({ token }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [form, setForm] = useState({ startsAt: '', prizeXp: '', minPlayers: '', questionCount: '', name: '', weights: { classic: 1 }, themeId: '',
+  const [form, setForm] = useState({ startsAt: '', prizeXp: '', minPlayers: '', maxPlayers: '', questionCount: '', name: '', weights: { classic: 1 }, themeId: '',
     places: [], audienceLabel: '', topics: { ids: [], categoryId: '' }, settings: {} });
   const [openId, setOpenId] = useState(null);
 
@@ -142,6 +142,7 @@ function LiveEvents({ token }) {
                 name: form.name || null, weights: form.weights, themeId: form.themeId || null,
                 ...(form.prizeXp && { prizeXp: Number(form.prizeXp) }),
                 ...(form.minPlayers && { minPlayers: Number(form.minPlayers) }),
+                ...(form.maxPlayers && { maxPlayers: Number(form.maxPlayers) }),
                 ...(form.questionCount && { questionCount: Number(form.questionCount) }),
                 places: form.places, audienceLabel: form.audienceLabel.trim() || null,
                 ...(usesTopics(form.weights) && { topicIds: form.topics.ids.map(t => t.id), categoryId: form.topics.categoryId || null }),
@@ -170,7 +171,7 @@ function LiveEvents({ token }) {
                    onChange={e => setForm(f => ({ ...f, startsAt: e.target.value }))}
                    className="border border-gray-300 rounded-lg px-2 py-1.5 text-sm text-gray-900" />
           </label>
-          {[['prizeXp', 'Max pool XP', s.prizeXp], ['minPlayers', 'Min players', s.minPlayers], ['questionCount', 'Questions', s.questionCount]].map(([key, label, ph]) => (
+          {[['prizeXp', 'Max pool XP', s.prizeXp], ['minPlayers', 'Min players', s.minPlayers], ['maxPlayers', 'Player cap', 'none'], ['questionCount', 'Questions', s.questionCount]].map(([key, label, ph]) => (
             <label key={key} className="flex flex-col gap-1 text-xs font-semibold text-gray-600">
               {label}
               <input id={`live-${key}`} type="number" min="0" placeholder={String(ph)} value={form[key]}
@@ -195,7 +196,11 @@ function LiveEvents({ token }) {
           <div className="col-span-2 sm:col-span-5">
             <SettingsOverrides globals={s} value={form.settings} onChange={settings => setForm(f => ({ ...f, settings }))} />
           </div>
-          <p className="col-span-2 sm:col-span-5 text-xs text-gray-500">One event runs at a time: a time that overlaps another event (the daily one included) is refused.</p>
+          <p className="col-span-2 sm:col-span-5 text-xs text-gray-500">
+            {s.concurrent
+              ? `Events may overlap, even in the same place; each player is in one lobby at a time. Live seats across overlapping events: ${s.maxSeats ? s.maxSeats.toLocaleString() : 'no limit'}. Player cap: empty for none.`
+              : 'One event runs at a time: a time that overlaps another event (the daily one included) is refused. Turn on "Several events at once" in Settings to allow overlaps.'}
+          </p>
           <div className="col-span-2 sm:col-span-5 flex items-center gap-3">
             <Btn type="submit" variant="primary" disabled={busy || !Object.values(form.weights).some(v => v > 0)}>Schedule</Btn>
             {(form.weights.word_rush ?? 0) > 0 && (
@@ -222,6 +227,22 @@ function LiveEvents({ token }) {
           </div>
         </form>
       </section>
+
+      {(data.runningIds?.length > 0 || data.seatWarnings?.length > 0) && (
+        <section className="bg-white rounded-xl border border-gray-200 p-4 flex flex-col gap-1 text-sm">
+          {data.runningIds?.length > 0 && (
+            <p className="text-green-700 font-semibold">
+              Running now: {data.runningIds.map(id => data.events.find(e => e.id === id)?.name ?? 'KWIZ Live').join(', ')}
+            </p>
+          )}
+          {data.seatWarnings?.map(w => (
+            <p key={w.eventId} className="text-amber-700">
+              {data.events.find(e => e.id === w.eventId)?.name ?? 'An event'}: its cap and the caps of {w.with.length} overlapping event(s) add up to {w.total.toLocaleString()},
+              past Live's {w.maxSeats.toLocaleString()} seats{w.uncapped ? ` (and ${w.uncapped} overlapping event(s) have no cap)` : ''}. Joins past the seats are refused.
+            </p>
+          ))}
+        </section>
+      )}
 
       <section className="bg-white rounded-xl border border-gray-200 overflow-x-auto">
         <table className="w-full text-sm">
@@ -262,14 +283,17 @@ function LiveEvents({ token }) {
                   <Badge color={STATUS_COLOR[e.status]}>{e.status}</Badge>
                   {e.practice && <span className="ml-1 text-xs text-gray-500">practice</span>}
                 </td>
-                <td className="px-4 py-2 tabular-nums">{e.joined}</td>
+                <td className="px-4 py-2 tabular-nums">
+                  {e.joined}{e.max_players ? ` / ${e.max_players}` : ''}
+                  {e.reminded > 0 && <div className="text-xs text-gray-500">{e.reminded} reminded</div>}
+                </td>
                 <td className="px-4 py-2 tabular-nums">{e.status === 'finished' ? e.winners : '–'}</td>
                 <td className="px-4 py-2 tabular-nums">{e.status === 'finished' ? `${e.prize_each} XP` : `up to ${e.prize_xp} XP`}</td>
                 <td className="px-4 py-2 tabular-nums text-xs text-gray-600">{e.bought_lives || e.ad_lives ? `${e.bought_lives} bought · ${e.ad_lives} ad` : '–'}</td>
                 <td className="px-4 py-2" onClick={ev => ev.stopPropagation()}>
                   {e.status === 'scheduled' && (
                     <div className="flex gap-2">
-                      <Btn variant="success" disabled={busy || data.running}
+                      <Btn variant="success" disabled={busy || (s.concurrent ? data.runningIds?.includes(e.id) : data.running)}
                            onClick={() => act(() => adminFetch(`/admin/live/events/${e.id}/start`, { method: 'POST' }, token))}>Start now</Btn>
                       <Btn variant="danger" disabled={busy}
                            onClick={() => act(() => adminFetch(`/admin/live/events/${e.id}/cancel`, { method: 'POST' }, token))}>Cancel</Btn>

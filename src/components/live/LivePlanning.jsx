@@ -180,6 +180,7 @@ export default function LivePlanning({ token }) {
               <span className="font-semibold">{e.local}</span>
               {e.name && <span className="ml-1.5 text-xs text-gray-500">{e.name}</span>}
               {e.testers_only && <span className="ml-1.5 text-[10px] font-bold uppercase text-purple-600">testers</span>}
+              <span className="ml-1.5 text-[10px] font-bold uppercase text-cyan-700">{e.regional ? (e.audience_label ?? 'regional') : 'everyone'}</span>
             </td>
             <td className="px-4 py-2 font-bold">{n(e.played)}</td>
             <td className="px-4 py-2">{e.usual}</td>
