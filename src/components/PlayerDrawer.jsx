@@ -217,6 +217,24 @@ export default function PlayerDrawer({ token }) {
             </div>
 
             {!u.is_bot && (
+              <div className="mx-5 mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-600">
+                <span>
+                  Analytics: <b className="text-[#1A1A2E]">{u.stats_excluded ? 'left out' : 'counted'}</b>
+                  {u.stats_override == null ? ' (automatic: test, review and robot accounts are left out)' : ' (set by hand)'}
+                </span>
+                <span className="flex gap-1.5">
+                  <Btn onClick={() => act(() => adminFetch(`/admin/analytics/audience/players/${u.id}`, { method: 'PUT', body: { exclude: !u.stats_excluded } }, token),
+                    u.stats_excluded ? 'Counted in analytics' : 'Left out of analytics')}>
+                    {u.stats_excluded ? 'Count them' : 'Leave out'}
+                  </Btn>
+                  {u.stats_override != null && (
+                    <Btn onClick={() => act(() => adminFetch(`/admin/analytics/audience/players/${u.id}`, { method: 'PUT', body: { exclude: null } }, token), 'Back to automatic')}>Automatic</Btn>
+                  )}
+                </span>
+              </div>
+            )}
+
+            {!u.is_bot && (
               <Section title="Restrict">
                 <RestrictForm userId={u.id} token={token} onDone={() => { load(); changed(); }} />
               </Section>

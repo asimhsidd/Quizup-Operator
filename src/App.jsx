@@ -26,6 +26,7 @@ import {
   PanelLeftOpen,
   BrainCircuit,
   DoorOpen,
+  Activity,
 } from 'lucide-react';
 import { adminFetch, Spinner, SESSION_EXPIRED } from './lib/adminUtils.jsx';
 import LoginGate from './components/LoginGate.jsx';
@@ -35,6 +36,7 @@ import { useNavStore } from './store/navStore';
 
 // ── Lazy tab imports ───────────────────────────────────────────────────────────
 const AnalyticsTab  = lazy(() => import('./tabs/AnalyticsTab.jsx'));
+const AudienceTab   = lazy(() => import('./tabs/AudienceTab.jsx'));
 const UsersTab      = lazy(() => import('./tabs/UsersTab.jsx'));
 const LibraryTab    = lazy(() => import('./tabs/LibraryTab.jsx'));
 const AILogsTab     = lazy(() => import('./tabs/AILogsTab.jsx'));
@@ -57,6 +59,7 @@ const TABS = [
   { id: 'inbox',      label: 'Inbox',      subtitle: 'What needs attention, live', Icon: Inbox },
   { id: 'agent',      label: 'Agent',      subtitle: 'The operating agent: switches, approvals, activity and playbooks', Icon: BrainCircuit },
   { id: 'analytics',  label: 'Overview',   subtitle: 'Game health and player activity', Icon: BarChart2 },
+  { id: 'audience',   label: 'Audience',   subtitle: 'When, where and who: activity heat map, places, age, funnels, content, sessions', Icon: Activity },
   { id: 'users',      label: 'Users',      subtitle: 'Players, profiles and access', Icon: Users },
   { id: 'library',    label: 'Library',    subtitle: 'Categories, topics, questions and answers', Icon: Library },
   { id: 'ai-logs',    label: 'AI',         subtitle: 'Models, budget, generation activity and automatic repair', Icon: Bot },
@@ -77,7 +80,7 @@ const TABS = [
 const VIEW_LABELS = { store: 'Store & pricing', clans: 'Clans', missions: 'Missions', crowns: 'Crowns', discover: 'Discover', journey: 'Journey' };
 
 const NAV_GROUPS = [
-  { label: 'Command', ids: ['inbox', 'agent', 'analytics'] },
+  { label: 'Command', ids: ['inbox', 'agent', 'analytics', 'audience'] },
   { label: 'Players & safety', ids: ['users', 'safety', 'comms'] },
   { label: 'Content', ids: ['library', 'ai-logs', 'bots'] },
   { label: 'Game', ids: ['rules', 'live', 'rooms', 'world'] },
@@ -386,6 +389,7 @@ export default function App() {
             {visitedTabs.has('comms')      && <div style={{ display: activeTab === 'comms'      ? '' : 'none' }}><Suspense fallback={<Spinner />}><CommsTab      token={token} /></Suspense></div>}
             {visitedTabs.has('team')       && <div style={{ display: activeTab === 'team'       ? '' : 'none' }}><Suspense fallback={<Spinner />}><TeamTab       token={token} me={me} /></Suspense></div>}
             {visitedTabs.has('analytics')  && <div style={{ display: activeTab === 'analytics'  ? '' : 'none' }}><Suspense fallback={<Spinner />}><AnalyticsTab  token={token} /></Suspense></div>}
+            {visitedTabs.has('audience')   && <div style={{ display: activeTab === 'audience'   ? '' : 'none' }}><Suspense fallback={<Spinner />}><AudienceTab   token={token} /></Suspense></div>}
             {visitedTabs.has('users')      && <div style={{ display: activeTab === 'users'      ? '' : 'none' }}><Suspense fallback={<Spinner />}><UsersTab      token={token} /></Suspense></div>}
             {visitedTabs.has('ai-logs')    && <div style={{ display: activeTab === 'ai-logs'    ? '' : 'none' }}><Suspense fallback={<Spinner />}><AILogsTab     token={token} /></Suspense></div>}
             {visitedTabs.has('rules')      && <div style={{ display: activeTab === 'rules'      ? '' : 'none' }}><Suspense fallback={<Spinner />}><GameRulesTab  token={token} /></Suspense></div>}
