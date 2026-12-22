@@ -1,7 +1,8 @@
 // Admin → Live: the KWIZ Live switch, its daily schedule and prize, recent events,
 // and manual events (schedule one with a name, mode and theme; start one now, cancel).
 // See lib/live.js. Tap an event for its entrants, eliminations and lives (lib/gameOps.js).
-// Bots are left out. Themes, Word Rush puzzles and round reports are views of their own.
+// Bots are left out. Planning (when and where to hold Live), themes, Word Rush puzzles and round
+// reports are views of their own.
 import { Fragment, useEffect, useState } from 'react';
 import { adminFetch, Badge, Btn, Spinner, timeAgo } from '../lib/adminUtils.jsx';
 import { usePlayerStore } from '../store/playerStore';
@@ -10,6 +11,7 @@ import SettingsSection from '../components/SettingsSection.jsx';
 import LiveThemes from '../components/live/LiveThemes.jsx';
 import LivePuzzles from '../components/live/LivePuzzles.jsx';
 import LiveReports from '../components/live/LiveReports.jsx';
+import LivePlanning from '../components/live/LivePlanning.jsx';
 
 import { RoundMix, EventMix, mixSummary, weightsOfEvent } from '../components/live/RoundMix.jsx';
 
@@ -65,8 +67,9 @@ export default function LiveTab({ token }) {
   const [view, setView] = useState('events');
   return (
     <div className="flex flex-col gap-5">
-      <Pills options={[['events', 'Events'], ['themes', 'Themes'], ['puzzles', 'Word Rush puzzles'], ['reports', 'Reports']]} value={view} onChange={setView} />
+      <Pills options={[['events', 'Events'], ['planning', 'Planning'], ['themes', 'Themes'], ['puzzles', 'Word Rush puzzles'], ['reports', 'Reports']]} value={view} onChange={setView} />
       {view === 'events' && <LiveEvents token={token} />}
+      {view === 'planning' && <LivePlanning token={token} />}
       {view === 'themes' && <LiveThemes token={token} />}
       {view === 'puzzles' && <LivePuzzles token={token} />}
       {view === 'reports' && <LiveReports token={token} />}
