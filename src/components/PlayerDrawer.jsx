@@ -319,6 +319,27 @@ export default function PlayerDrawer({ token }) {
               )}
             </Section>
 
+            {data.recentLive?.length > 0 && (
+              <Section title="KWIZ Live">
+                <ul className="flex flex-col gap-1 text-sm">
+                  {data.recentLive.map(e => (
+                    <li key={e.id} className="flex flex-wrap gap-2 text-gray-700">
+                      <span className="text-xs text-gray-400 w-20 shrink-0">{timeAgo(e.starts_at)}</span>
+                      <span>{e.name ?? 'KWIZ Live'}</span>
+                      <span className="text-xs font-bold uppercase text-cyan-700">{e.regional ? (e.audience_label ?? 'regional') : 'everyone'}</span>
+                      <span className="text-gray-500">
+                        {e.status !== 'finished' ? (e.in_lobby ? `in the lobby (${e.status})` : e.reminded ? 'reminder' : e.status)
+                          : e.eliminated_round ? `out in round ${e.eliminated_round}`
+                          : e.correct > 0 ? 'survived' : 'did not play'}
+                      </span>
+                      {e.prize_xp > 0 && <Badge color="bg-green-100 text-green-700">+{e.prize_xp} XP</Badge>}
+                      {e.practice && <span className="text-xs text-gray-400">practice</span>}
+                    </li>
+                  ))}
+                </ul>
+              </Section>
+            )}
+
             {data.topics.length > 0 && (
               <Section title={`Topics they made (${data.topics.length})`}>
                 <ul className="flex flex-col gap-1 text-sm">
