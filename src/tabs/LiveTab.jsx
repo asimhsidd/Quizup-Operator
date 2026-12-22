@@ -110,7 +110,7 @@ function LiveEvents({ token }) {
             <h2 className="text-lg font-bold text-[#1A1A2E]">KWIZ Live</h2>
             <p className="text-sm text-gray-600">
               {s.enabled
-                ? `On. One event a day at ${s.dailyTime} (${s.timezone}). The pool grows ${s.poolPerPlayer ?? 100} XP a player, from ${(s.poolMin ?? 2000).toLocaleString()} up to ${s.prizeXp.toLocaleString()} XP; survivors split it, at least ${s.minEach} each, and get the Champion plate for ${s.championDays ?? 7} days. Under ${s.minPlayers} players it runs as practice with no prize.`
+                ? `On. One event a day at ${s.dailyTime} (${s.timezone}). The pool grows ${s.poolPerPlayer ?? 100} XP a player, from ${(s.poolMin ?? 2000).toLocaleString()} up to ${s.prizeXp.toLocaleString()} XP; survivors split it${s.minEach > 0 ? `, at least ${s.minEach} each` : ' evenly'}, and get the Champion plate for ${s.championDays ?? 7} days. Under ${s.minPlayers} players it runs as practice with no prize.`
                 : 'Off. Players see nothing. Turn it on when there are enough real players to fill a room.'}
             </p>
           </div>
