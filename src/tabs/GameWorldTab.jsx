@@ -7,6 +7,7 @@ import { usePlayerStore } from '../store/playerStore';
 import { StatCard, SectionHeading, Table, Pills, n } from '../components/Panels.jsx';
 import SettingsSection from '../components/SettingsSection.jsx';
 import { useFocusView } from '../store/navStore';
+import { RungLadder, CohortHeatmap, FirstRunCharts, CardBars } from '../components/JourneyCharts.jsx';
 
 const pct = v => (v == null ? '—' : `${Math.round(v * 100)}%`);
 const month = p => (p ? new Date(`${p}T00:00:00Z`).toLocaleDateString(undefined, { month: 'long', year: 'numeric', timeZone: 'UTC' }) : '—');
@@ -320,45 +321,6 @@ function Discover({ token }) {
   );
 }
 
-// The first run (Quizup docs/first-run-plan.md §8): per sign-up week, how many reached each step
-// of the first session and the first week, as a share of sign-ups, and the median time from
-// sign-up to it. Time to the first question is the number to watch (target under 30 s).
-const dur = s => (s == null ? '' : s < 120 ? `${s}s` : s < 7200 ? `${Math.round(s / 60)}m` : s < 172800 ? `${Math.round(s / 3600)}h` : `${Math.round(s / 86400)}d`);
-function FirstRun({ ftue }) {
-  const steps = ftue.steps.filter(st => st.key !== 'signed_up');
-  return (
-    <div>
-      <SectionHeading>First run (new players' first session and week)</SectionHeading>
-      <p className="text-xs text-gray-500 mb-2 max-w-2xl">
-        Share of the week's sign-ups (people, not bots) who reached each step, and the median time from sign-up
-        to it. Steps the app reports (Reached Home, first match search and question, Made it theirs) count only
-        with the new first run on (Settings → Journey → New first run).
-      </p>
-      <Table
-        cols={['Week of', 'Signed up', ...steps.map(st => st.label)]}
-        empty="No sign-ups in the last 8 weeks"
-        rows={ftue.cohorts.map(c => {
-          const base = c.steps.signed_up?.players ?? 0;
-          return (
-            <tr key={c.week} className="border-b border-gray-100">
-              <td className="px-4 py-2 font-semibold text-[#1A1A2E] whitespace-nowrap">{c.week}</td>
-              <td className="px-4 py-2 tabular-nums">{n(base)}</td>
-              {steps.map(st => {
-                const v = c.steps[st.key];
-                return (
-                  <td key={st.key} className="px-4 py-2 tabular-nums whitespace-nowrap">
-                    {share(v?.players ?? 0, base)} <span className="text-gray-400">{dur(v?.medianS)}</span>
-                  </td>
-                );
-              })}
-            </tr>
-          );
-        })}
-      />
-    </div>
-  );
-}
-
 // The starter topics a new player's first match offers (Quizup docs/first-run-plan.md §4.6): three
 // big buttons on YOUR FIRST MATCH. A country's own come first, then the everywhere ones (no
 // country), by rank; one that isn't playable (off, not ready, or under 50 questions) is skipped,
@@ -442,71 +404,41 @@ function StarterTopics({ token }) {
 }
 
 // The player journey (Quizup docs/journey-plan.md §7): the rungs players stand on now, the ladder
-// by sign-up week, and every next-step card per placement.
-const share = (a, b) => (b ? `${Math.round((a / b) * 100)}%` : '—');
+// by sign-up week, the first run and every next-step card per placement (charts: JourneyCharts).
 function Journey({ token }) {
   const [days, setDays] = useState(30);
-  const [by, setBy] = useState(7);
   const { data: d, error } = useAdmin(`/admin/journey?weeks=8&days=${days}`, token);
   if (error) return <p className="text-sm text-red-600">{error}</p>;
   if (!d) return <Spinner />;
-  const total = d.now.reduce((a, r) => a + r.players, 0);
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-6">
       <p className="text-xs text-gray-500 max-w-2xl">
-        Rungs: {d.rungs.map((r, i) => `${i} ${r}`).join(' · ')}. A rung is recorded the first time the app
-        asks after it's reached, and never goes down. The two steps to watch: 2 → 3 (does anyone bring a
-        person in?) and 4 → 5 (do guests become hosts?).
+        A rung is recorded the first time the app asks after it's reached, and never goes down. The two
+        steps to watch: 2 → 3 (does anyone bring a person in?) and 4 → 5 (do guests become hosts?).
+        Hover any bar or cell for its numbers.
       </p>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-7">
-        {d.rungs.map((r, i) => {
-          const c = d.now.find(x => x.rung === i)?.players ?? 0;
-          return <StatCard key={r} label={`${i} ${r}`} value={n(c)} sub={share(c, total)} />;
-        })}
-      </div>
+      <RungLadder rungs={d.rungs} now={d.now} />
       <div>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <SectionHeading>The ladder by sign-up week</SectionHeading>
-          <Pills options={[[1, 'By day 1'], [7, 'By day 7'], [30, 'By day 30']]} value={by} onChange={setBy} />
-        </div>
-        <Table
-          cols={['Week of', 'Players', ...d.rungs.slice(1).map((r, i) => `${i + 1} ${r}`)]}
-          empty="No sign-ups in the last 8 weeks"
-          rows={d.cohorts.map(c => (
-            <tr key={c.week} className="border-b border-gray-100">
-              <td className="px-4 py-2 font-semibold text-[#1A1A2E]">{c.week}</td>
-              <td className="px-4 py-2 tabular-nums">{n(c.players)}</td>
-              {[1, 2, 3, 4, 5, 6].map(r => (
-                <td key={r} className="px-4 py-2 tabular-nums">{share(c.reached[r]?.[by] ?? 0, c.players)}</td>
-              ))}
-            </tr>
-          ))}
-        />
+        <SectionHeading>The ladder by sign-up week</SectionHeading>
+        <CohortHeatmap rungs={d.rungs} cohorts={d.cohorts} />
       </div>
-      {d.ftue && <FirstRun ftue={d.ftue} />}
+      {d.ftue && (
+        <div>
+          <SectionHeading>First run (new players' first session and week)</SectionHeading>
+          <p className="text-xs text-gray-500 mb-2 max-w-2xl">
+            Share of sign-ups (people, not bots) who reached each step. Steps the app reports (Reached Home,
+            first match search and question, Made it theirs) count only with the new first run on
+            (Settings → Journey → New first run). Time to the first question is the number to watch (target under 30 s).
+          </p>
+          <FirstRunCharts ftue={d.ftue} />
+        </div>
+      )}
       <StarterTopics token={token} />
       <div>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <SectionHeading>Next-step cards</SectionHeading>
-          <Pills options={[[7, '7 days'], [30, '30 days'], [90, '90 days']]} value={days} onChange={setDays} />
-        </div>
-        <p className="text-xs text-gray-500 mb-2">
-          Converted: the card's step was reached within 7 days. Flagged for a rewrite: {n(d.flag.minShows)}+ shows under {Math.round(d.flag.tapRate * 100)}% taps.
-        </p>
-        <Table
-          cols={['Card', 'Where', 'Shown', 'Tapped', 'Dismissed', 'Converted']}
-          empty="No cards shown yet"
-          rows={d.cards.map(c => (
-            <tr key={`${c.card}|${c.moment}`} className={`border-b border-gray-100 ${c.flagged ? 'bg-red-50' : ''}`}>
-              <td className="px-4 py-2 font-mono text-xs text-[#1A1A2E]">{c.card}{c.flagged && <span className="ml-2 font-sans font-semibold text-red-600">rewrite</span>}</td>
-              <td className="px-4 py-2 text-gray-500">{c.moment || '—'}</td>
-              <td className="px-4 py-2 tabular-nums">{n(c.shown)}</td>
-              <td className="px-4 py-2 tabular-nums">{n(c.tapped)} <span className="text-gray-400">{share(c.tapped, c.shown)}</span></td>
-              <td className="px-4 py-2 tabular-nums">{n(c.dismissed)}</td>
-              <td className="px-4 py-2 tabular-nums">{n(c.converted)} <span className="text-gray-400">{share(c.converted, c.shown)}</span></td>
-            </tr>
-          ))}
-        />
+        <SectionHeading right={<Pills options={[[7, '7 days'], [30, '30 days'], [90, '90 days']]} value={days} onChange={setDays} />}>
+          Next-step cards
+        </SectionHeading>
+        <CardBars cards={d.cards} flag={d.flag} />
       </div>
     </div>
   );
