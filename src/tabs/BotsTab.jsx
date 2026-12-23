@@ -329,6 +329,47 @@ function BotRooms({ rows }) {
   );
 }
 
+// People's open rooms, with and without a bot that joined (docs/public-rooms-plan.md §6 in the app
+// repo), per country. If the "with bots" row starts more rooms without people leaving or hosting
+// less, bot joins help; if not, switch them off (Config → Rooms → Bots join people's rooms).
+function BotJoins({ rows }) {
+  return (
+    <div className="mt-5">
+      <h4 className="font-extrabold text-[#1A1A2E] text-sm mb-1">Bots in people's rooms</h4>
+      <div className="text-xs text-gray-400 mb-2">
+        People's open rooms, with a bot that joined against none. Started: at least one game finished.
+        Hosted again: the host opened another room within 7 days.
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="text-left text-xs text-gray-400 border-b border-gray-100">
+              <th className="px-3 py-2">Country</th>
+              <th className="px-3 py-2">Bots</th>
+              <th className="px-3 py-2">Rooms</th>
+              <th className="px-3 py-2">Started</th>
+              <th className="px-3 py-2">Games</th>
+              <th className="px-3 py-2">Hosted again</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(r => (
+              <tr key={`${r.country ?? '—'}-${r.with_bots}`} className="border-b border-gray-50">
+                <td className="px-3 py-2 font-semibold text-[#1A1A2E]">{r.country ?? '—'}</td>
+                <td className="px-3 py-2">{r.with_bots ? 'Joined' : 'None'}</td>
+                <td className="px-3 py-2">{r.rooms}</td>
+                <td className="px-3 py-2">{r.started} <span className="text-gray-400">{pct(r.started, r.rooms)}</span></td>
+                <td className="px-3 py-2">{r.games}</td>
+                <td className="px-3 py-2 font-bold">{r.hosted_again} <span className="text-gray-400 font-normal">{pct(r.hosted_again, r.rooms)}</span></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 function QueueHealth({ token }) {
   const [days, setDays] = useState(7);
   const [data, setData] = useState(null);
@@ -433,6 +474,7 @@ function QueueHealth({ token }) {
         </>
       )}
       {data?.botRooms?.length > 0 && <BotRooms rows={data.botRooms} />}
+      {data?.botJoins?.length > 0 && <BotJoins rows={data.botJoins} />}
     </div>
   );
 }
