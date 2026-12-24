@@ -24,6 +24,8 @@ const KINDS = {
   'error.regressed':      'Error is back (System)',
   'error.spike':          'Error spike',
   'ai.budget':            'AI budget',
+  'backup.failing':       'Backups failing',
+  'secrets.cached':       'Started on cached secrets',
   'order.flagged':        'Order It puzzle retired',
   'agent.proposal':       'Agent asks',
   'agent.action':         'Agent did',
